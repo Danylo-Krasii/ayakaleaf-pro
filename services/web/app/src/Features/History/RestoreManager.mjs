@@ -5,6 +5,7 @@ import FileWriter from '../../infrastructure/FileWriter.mjs'
 import Metrics from '../../infrastructure/Metrics.mjs'
 import FileSystemImportManager from '../Uploads/FileSystemImportManager.mjs'
 import FileTypeManager from '../Uploads/FileTypeManager.mjs'
+import { NotUtf8FileError } from '../Uploads/ArchiveErrors.mjs'
 import EditorController from '../Editor/EditorController.mjs'
 import Errors from '../Errors/Errors.js'
 import moment from 'moment'
@@ -47,15 +48,30 @@ const RestoreManager = {
         dirname,
         userId
       )
-      const addEntityWithName = async name =>
-        await FileSystemImportManager.promises.addEntity(
-          userId,
-          projectId,
-          parentFolderId,
-          name,
-          fsPath,
-          false
-        )
+      const addEntityWithName = async name => {
+        try {
+          return await FileSystemImportManager.promises.addEntity(
+            userId,
+            projectId,
+            parentFolderId,
+            name,
+            fsPath,
+            false
+          )
+        } catch (error) {
+          if (!(error instanceof NotUtf8FileError)) throw error
+          const file = await EditorController.promises.addFile(
+            projectId,
+            parentFolderId,
+            name,
+            fsPath,
+            null,
+            'upload',
+            userId
+          )
+          return { _id: file._id, type: 'file' }
+        }
+      }
       return await RestoreManager._addEntityWithUniqueName(
         addEntityWithName,
         basename

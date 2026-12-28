@@ -247,11 +247,11 @@ describe('register', function () {
     cy.url().should('not.contain', '/register')
   })
 
-  it('rate limits sign ups to 5 per minute', function () {
+  it('rate limits sign ups to 60 per minute', function () {
     // Start from a fresh window, then use it up.
     cy.wait(62_000)
     cy.visit('/register')
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 60; i++) {
       postWithCsrf('/register', { email: 'not-an-email', password: '' })
     }
     postWithCsrf('/register', { email: 'not-an-email', password: '' }).then(

@@ -11,7 +11,7 @@ describe('UserEmailsRouter', function () {
       () => ({ default: { requireLogin: () => 'requireLogin' } })
     )
     vi.doMock(`${core}/Features/Authentication/SessionManager.mjs`, () => ({
-      default: { getSessionUser: session => session.user },
+      default: { getLoggedInUserId: session => session.user._id },
     }))
     vi.doMock(`${core}/Features/Captcha/CaptchaMiddleware.mjs`, () => ({
       default: {},
@@ -24,6 +24,13 @@ describe('UserEmailsRouter', function () {
     }))
     vi.doMock(`${core}/Features/User/UserEmailsController.mjs`, () => ({
       default: {},
+    }))
+    vi.doMock(`${core}/Features/User/UserGetter.mjs`, () => ({
+      default: {
+        promises: {
+          getUserEmail: async id => (id === 'my-id' ? 'me@example.com' : null),
+        },
+      },
     }))
     vi.doMock(`${core}/infrastructure/RateLimiter.mjs`, () => ({
       RateLimiter: class {},
@@ -39,36 +46,43 @@ describe('UserEmailsRouter', function () {
         handler = handlers[1]
       },
     })
-    ctx.post = (body, externalLogin = false) => {
+    ctx.post = async (body, externalLogin = false) => {
       const next = vi.fn()
       const req = {
         body,
-        session: { user: { email: 'me@example.com' } },
+        session: { user: { _id: 'my-id', email: 'before@example.com' } },
         externalAuthenticationSystemUsed: () => externalLogin,
       }
-      handler(req, {}, next)
-      return next.mock.calls.length === 1
+      await handler(req, {}, next)
+      return next.mock.calls.length === 1 && next.mock.calls[0].length === 0
     }
   })
 
-  it('refuses a new address, also on a site without a mail server', function (ctx) {
-    for (const email of ['other@example.com', ['me@example.com'], '']) {
+  it('refuses a new address, also on a site without a mail server', async function (ctx) {
+    for (const email of [
+      'other@example.com',
+      'before@example.com',
+      ['me@example.com'],
+      '',
+    ]) {
       const body = { email }
-      expect(ctx.post(body)).to.equal(false)
+      expect(await ctx.post(body)).to.equal(false)
       expect(body).to.deep.equal({})
     }
-    expect(ctx.forbidden).toHaveBeenCalledTimes(3)
+    expect(ctx.forbidden).toHaveBeenCalledTimes(4)
   })
 
-  it('saves the other settings without the address', function (ctx) {
-    const body = { email: 'me@example.com', first_name: 'Ada' }
-    expect(ctx.post(body)).to.equal(true)
-    expect(body).to.deep.equal({ first_name: 'Ada' })
+  it('saves the other settings without the address', async function (ctx) {
+    for (const email of ['me@example.com', ' Me@Example.com']) {
+      const body = { email, first_name: 'Ada' }
+      expect(await ctx.post(body)).to.equal(true)
+      expect(body).to.deep.equal({ first_name: 'Ada' })
+    }
   })
 
-  it('ignores the address with an external login', function (ctx) {
+  it('ignores the address with an external login', async function (ctx) {
     const body = { email: 'other@example.com' }
-    expect(ctx.post(body, true)).to.equal(true)
+    expect(await ctx.post(body, true)).to.equal(true)
     expect(body).to.deep.equal({})
   })
 })

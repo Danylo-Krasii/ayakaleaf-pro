@@ -66,6 +66,7 @@ try {
 
   await open('/login')
   await until('the login page', () => run(`!!document.querySelector('meta[name="ol-csrfToken"]')`))
+  await sleep(8000)
   const login = await run(`fetch('/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Csrf-Token': document.querySelector('meta[name="ol-csrfToken"]').content },

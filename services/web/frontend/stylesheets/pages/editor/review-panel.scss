@@ -185,8 +185,8 @@ del.review-panel-content-highlight {
 }
 
 .review-panel-entry-icon-accept {
-  background-color: var(--bg-accent-03);
-  color: var(--bg-accent-01);
+  background-color: var(--positive-10);
+  color: var(--positive-50);
 }
 
 .review-panel-entry-icon-reject {
@@ -483,7 +483,7 @@ del.review-panel-content-highlight {
 
     &-active {
       color: var(--review-panel-color);
-      border-top: solid 3px var(--bg-accent-01);
+      border-top: solid 3px var(--border-accent-themed);
     }
   }
 }

@@ -103,6 +103,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 
   PlansLocator.ensurePlansAreSetupCorrectly()
 
+  Server.server.once('error', err => {
+    logger.fatal({ err }, 'web server cannot listen. Exiting.')
+    process.exit(1)
+  })
   Server.server.listen(port, host, function () {
     logger.debug(`web starting up, listening on ${host}:${port}`)
     logger.debug(`${http.globalAgent.maxSockets} sockets enabled`)

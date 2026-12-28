@@ -456,7 +456,7 @@ module.exports = {
     },
   ],
 
-  disableChat: process.env.OVERLEAF_DISABLE_CHAT === 'true',
+  disableChat: process.env.OVERLEAF_DISABLE_CHAT !== 'false',
   disableLinkSharing: process.env.OVERLEAF_DISABLE_LINK_SHARING === 'true',
   safeCompilers,
   defaultLatexCompiler: safeCompilers.includes(

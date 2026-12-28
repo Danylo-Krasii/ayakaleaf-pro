@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   getCommitMessage,
-  getNewsMessage,
   getPendingEdits,
   isDue,
 } from '../../../app/src/AutoSyncRules.mjs'
@@ -33,13 +32,5 @@ describe('AutoSyncRules', function () {
       ])
     ).to.equal('Edits by Anna Koval, petro')
     expect(getCommitMessage([])).to.equal('Edits in the LaTeX editor')
-  })
-
-  it('shows the first line and the author of new commits', function () {
-    expect(
-      getNewsMessage([
-        { message: 'Fix table\n\nbody', author: { name: 'Anna' } },
-      ])
-    ).to.equal('New from GitHub: "Fix table" (Anna)')
   })
 })

@@ -102,7 +102,7 @@ function SyncButton() {
   const descriptions: Record<Mode, string> = {
     syncing: t('importing_and_merging_changes_in_github'),
     error: t('github_sync_error'),
-    conflict: t('github_merge_failed_error'),
+    conflict: t('github_conflict_open_branch'),
     diverged: t('github_repository_diverged'),
     news: t('pull_github_changes_into_sharelatex'),
     edited: t('push_sharelatex_changes_to_github'),

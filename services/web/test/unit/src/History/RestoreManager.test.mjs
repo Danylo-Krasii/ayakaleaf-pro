@@ -354,6 +354,36 @@ describe('RestoreManager', function () {
       })
     })
 
+    describe('with a file that is not UTF-8', function () {
+      it('should restore it as a file with the same bytes', async function (ctx) {
+        const { NotUtf8FileError } =
+          await import('../../../../app/src/Features/Uploads/ArchiveErrors.mjs')
+        ctx.FileSystemImportManager.promises.addEntity = sinon
+          .stub()
+          .rejects(new NotUtf8FileError('foo.tex'))
+        ctx.EditorController.promises.addFile = sinon
+          .stub()
+          .resolves({ _id: 'mock-file-id' })
+        const result = await ctx.RestoreManager.promises.restoreFileFromV2(
+          ctx.user_id,
+          ctx.project_id,
+          ctx.version,
+          'foo.tex'
+        )
+        expect(result).to.deep.equal({ _id: 'mock-file-id', type: 'file' })
+        sinon.assert.calledOnceWithExactly(
+          ctx.EditorController.promises.addFile,
+          ctx.project_id,
+          ctx.folder_id,
+          'foo.tex',
+          ctx.fsPath,
+          null,
+          'upload',
+          ctx.user_id
+        )
+      })
+    })
+
     describe('when addEntity throws an error', function () {
       beforeEach(function (ctx) {
         ctx.pathname = 'foo.tex'

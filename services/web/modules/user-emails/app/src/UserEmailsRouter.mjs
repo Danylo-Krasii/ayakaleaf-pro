@@ -1,10 +1,13 @@
 import Settings from '@overleaf/settings'
+import { expressify } from '@overleaf/promise-utils'
 import AuthenticationController from '../../../../app/src/Features/Authentication/AuthenticationController.mjs'
 import SessionManager from '../../../../app/src/Features/Authentication/SessionManager.mjs'
 import CaptchaMiddleware from '../../../../app/src/Features/Captcha/CaptchaMiddleware.mjs'
 import HttpErrorHandler from '../../../../app/src/Features/Errors/HttpErrorHandler.mjs'
+import EmailHelper from '../../../../app/src/Features/Helpers/EmailHelper.mjs'
 import RateLimiterMiddleware from '../../../../app/src/Features/Security/RateLimiterMiddleware.mjs'
 import UserEmailsController from '../../../../app/src/Features/User/UserEmailsController.mjs'
+import UserGetter from '../../../../app/src/Features/User/UserGetter.mjs'
 import { RateLimiter } from '../../../../app/src/infrastructure/RateLimiter.mjs'
 
 const rateLimiters = {
@@ -33,19 +36,20 @@ function refuseWithLdapOrSaml(req, res, next) {
   next()
 }
 
-function refuseUnconfirmedEmail(req, res, next) {
+async function refuseUnconfirmedEmail(req, res, next) {
   const { email } = req.body
   delete req.body.email
-  if (
-    email != null &&
-    email !== SessionManager.getSessionUser(req.session).email &&
-    !req.externalAuthenticationSystemUsed()
-  ) {
-    return HttpErrorHandler.forbidden(
-      req,
-      res,
-      'Only an administrator can change the email address on this site.'
+  if (email != null && !req.externalAuthenticationSystemUsed()) {
+    const currentEmail = await UserGetter.promises.getUserEmail(
+      SessionManager.getLoggedInUserId(req.session)
     )
+    if (EmailHelper.parseEmail(email) !== EmailHelper.parseEmail(currentEmail)) {
+      return HttpErrorHandler.forbidden(
+        req,
+        res,
+        'Only an administrator can change the email address on this site.'
+      )
+    }
   }
   next()
 }
@@ -55,7 +59,7 @@ export default {
     webRouter.post(
       '/user/settings',
       AuthenticationController.requireLogin(),
-      refuseUnconfirmedEmail
+      expressify(refuseUnconfirmedEmail)
     )
 
     // Every new email is confirmed by a code sent to it

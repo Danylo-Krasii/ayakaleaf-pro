@@ -21,10 +21,3 @@ export function getCommitMessage(users) {
     ? `Edits by ${names.join(', ')}`
     : 'Edits in the LaTeX editor'
 }
-
-export function getNewsMessage(commits) {
-  const lines = commits
-    .slice(-5)
-    .map(commit => `"${commit.message.split('\n')[0]}" (${commit.author.name})`)
-  return `New from GitHub: ${lines.join(', ')}`
-}

@@ -11,6 +11,7 @@ module.exports = {
   adminRolesEnabled: false,
 
   catchErrors: false,
+  disableChat: false,
   clsiCookie: undefined,
 
   cacheStaticAssets: true,
