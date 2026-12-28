@@ -40,25 +40,6 @@ metrics.memory.monitor(logger)
 metrics.leaked_sockets.monitor(logger)
 metrics.open_sockets.monitor()
 
-if (Settings.catchErrors) {
-  process.removeAllListeners('uncaughtException')
-  process.removeAllListeners('unhandledRejection')
-  process
-    .on('uncaughtException', error => {
-      if (error.code === 'ERR_STREAM_UNABLE_TO_PIPE') {
-        metrics.inc('disconnected_write', 1, { status: error.code })
-        return logger.warn(
-          { err: error },
-          'attempted to write to disconnected client'
-        )
-      }
-      logger.error({ err: error }, 'uncaughtException')
-    })
-    .on('unhandledRejection', (reason, p) => {
-      logger.error({ err: reason }, 'unhandledRejection at Promise', p)
-    })
-}
-
 // Create ./data/dumpFolder if needed
 FileWriter.ensureDumpFolderExists()
 
@@ -103,11 +84,26 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 
   PlansLocator.ensurePlansAreSetupCorrectly()
 
-  Server.server.once('error', err => {
-    logger.fatal({ err }, 'web server cannot listen. Exiting.')
-    process.exit(1)
-  })
   Server.server.listen(port, host, function () {
+    if (Settings.catchErrors) {
+      process.removeAllListeners('uncaughtException')
+      process.removeAllListeners('unhandledRejection')
+      process
+        .on('uncaughtException', error => {
+          if (error.code === 'ERR_STREAM_UNABLE_TO_PIPE') {
+            metrics.inc('disconnected_write', 1, { status: error.code })
+            return logger.warn(
+              { err: error },
+              'attempted to write to disconnected client'
+            )
+          }
+          logger.error({ err: error }, 'uncaughtException')
+        })
+        .on('unhandledRejection', (reason, p) => {
+          logger.error({ err: reason }, 'unhandledRejection at Promise', p)
+        })
+    }
+
     logger.debug(`web starting up, listening on ${host}:${port}`)
     logger.debug(`${http.globalAgent.maxSockets} sockets enabled`)
     // wait until the process is ready before monitoring the event loop

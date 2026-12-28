@@ -7,8 +7,14 @@ import HaveIBeenPwned from '../../../../app/src/Features/Authentication/HaveIBee
 import UserAuditLogHandler from '../../../../app/src/Features/User/UserAuditLogHandler.mjs'
 import UserGetter from '../../../../app/src/Features/User/UserGetter.mjs'
 import { User } from '../../../../app/src/models/User.mjs'
+import { RateLimiter } from '../../../../app/src/infrastructure/RateLimiter.mjs'
 import { sanitizeControlCharacters } from '../../../../app/src/infrastructure/Sanitize.mjs'
 import { parseReq, z } from '../../../../app/src/infrastructure/Validation.mjs'
+
+const activationEmailRateLimiter = new RateLimiter('register-activation-email', {
+  points: 3,
+  duration: 60 * 60,
+})
 
 // The new account goes on its own audit log, as an account made at a first
 // SSO login: nobody else asked for it
@@ -89,6 +95,19 @@ export default {
     if (domain == null || !isAllowedDomain(domain)) {
       return res.status(400).json({
         message: 'Email domain not allowed for registration',
+      })
+    }
+
+    const mailbox = EmailHelper.parseEmail(email).replace(/\+.*@/, '@')
+    try {
+      await activationEmailRateLimiter.consume(mailbox, 1, { method: 'email' })
+    } catch (err) {
+      if (err instanceof Error) throw err
+      return res.status(429).json({
+        message: {
+          type: 'error',
+          text: 'We have already sent three emails to this address. Check your spam folder, or try again in an hour.',
+        },
       })
     }
 

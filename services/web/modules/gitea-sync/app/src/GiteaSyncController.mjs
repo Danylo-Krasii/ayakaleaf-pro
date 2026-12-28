@@ -4,6 +4,7 @@ import Settings from '@overleaf/settings'
 import OError from '@overleaf/o-error'
 import HttpErrorHandler from '../../../../app/src/Features/Errors/HttpErrorHandler.mjs'
 import { DuplicateNameError, FileTooLargeError, TooManyFilesError } from '../../../../app/src/Features/Errors/Errors.js'
+import { InvalidZipFileError } from '../../../../app/src/Features/Uploads/ArchiveErrors.mjs'
 import SessionManager from '../../../../app/src/Features/Authentication/SessionManager.mjs'
 import UserAuditLogHandler from '../../../../app/src/Features/User/UserAuditLogHandler.mjs'
 import ProjectAuditLogHandler from '../../../../app/src/Features/Project/ProjectAuditLogHandler.mjs'
@@ -104,6 +105,9 @@ async function importRepo(req, res) {
     logger.error({ error, userId }, 'Failed to import git repository from server')
     if (error instanceof FileTooLargeError) {
       return res.status(422).json({ message: req.i18n.translate('file_too_large') })
+    }
+    if (error instanceof InvalidZipFileError) {
+      return res.status(422).json({ message: req.i18n.translate(error.message, error.info) })
     }
     res.status(error.status || 500).json({ message: error.message })
   }

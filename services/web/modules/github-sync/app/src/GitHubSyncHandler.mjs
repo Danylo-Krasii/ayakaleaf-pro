@@ -15,6 +15,7 @@ import api from './GitHubApiClient.mjs'
 import SyncStateManager from './SyncStateManager.mjs'
 import HistoryManager from './HistoryManager.mjs'
 import TokenManager from './TokenManager.mjs'
+import { isGitHubSetting } from './GitMerge.mjs'
 import {
   GitNotLinkedError,
   InvalidTokenError,
@@ -211,11 +212,11 @@ async function exportProject(userId, projectId, repoOptions) {
   await DocumentUpdaterHandler.promises.flushProjectToMongo(projectId)
 
   const currentVersion = await HistoryManager.latestVersion(projectId)
-  const currentPaths = await HistoryManager.getPathsAtVersion(projectId, currentVersion)
+  const { paths } = await HistoryManager.getPathsAtVersion(projectId, currentVersion)
 
   const limit = pLimit(api.maxConcurrency)
   const blobData = await Promise.all(
-    currentPaths.paths.map((path) =>
+    paths.filter(path => !isGitHubSetting(path)).map((path) =>
       limit(async () => {
         const buffer = await HistoryManager.getProjectFileBuffer(projectId, currentVersion, path)
         const sha = await api.uploadBlob(token, repoFullName, buffer)

@@ -7,13 +7,16 @@ import GitHubSyncHandler from '../../../github-sync/app/src/GitHubSyncHandler.mj
 import HistoryManager from '../../../github-sync/app/src/HistoryManager.mjs'
 import SyncStateManager from '../../../github-sync/app/src/SyncStateManager.mjs'
 import { doGitMerge } from '../../../github-sync/app/src/GitMerge.mjs'
+import { userHasFeature } from '../../../instance-features/app/src/UserFeatures.mjs'
 import { getCommitMessage, getPendingEdits, isDue } from './AutoSyncRules.mjs'
 
 const STATUS_CACHE_MS = 20_000
+const RETRY_MS = 60 * 60_000
 const everyMs = 60_000 * Number(process.env.GITHUB_AUTO_SYNC_MINUTES || 5)
 const quietMs = 60_000 * Number(process.env.GITHUB_AUTO_SYNC_QUIET_MINUTES || 10)
 
 const statusCache = new Map()
+const failedAt = new Map()
 
 // The sync runs with the GitHub account of the project owner, whoever asks. A
 // new owner did not agree to that, so it stops when the project changes hands
@@ -25,6 +28,7 @@ async function inspect(projectId) {
 
   const owner = project.owner_ref.toString()
   if (state.linkedBy && state.linkedBy.toString() !== owner) return null
+  if (!(await userHasFeature(owner, 'github'))) return null
 
   const overview = await GitHubSyncHandler.getMergeOverview(owner, projectId)
   if (state.mergeStatus === 'diverged' && overview?.diverged === false) {
@@ -40,12 +44,17 @@ async function inspect(projectId) {
         state.lastSyncVersion
       )
     : []
+  const commits = overview?.commits ?? []
+  if (state.mergeStatus === 'clean' && commits.length + edits.length === 0) {
+    failedAt.delete(projectId)
+  }
   return {
     state,
     owner,
     edits,
-    commits: overview?.commits ?? [],
+    commits,
     diverged: overview?.diverged ?? false,
+    failed: failedAt.has(projectId),
   }
 }
 
@@ -58,6 +67,7 @@ function toStatus(seen) {
     status: seen.diverged ? 'diverged' : seen.state.mergeStatus,
     commits: seen.commits.length,
     edited: seen.edits.length > 0,
+    failed: seen.failed,
     lastSyncCommit,
     branchUrl:
       unmergedBranchName &&
@@ -68,7 +78,13 @@ function toStatus(seen) {
 async function getStatus(projectId) {
   const entry = statusCache.get(projectId)
   if (entry && entry.until >= Date.now()) return await entry.status
-  return await cacheStatus(projectId, inspect(projectId).then(toStatus))
+  return await cacheStatus(
+    projectId,
+    inspect(projectId).then(toStatus, err => {
+      logger.warn({ err, projectId }, 'GitHub status check failed')
+      return { linked: true, failed: true }
+    })
+  )
 }
 
 function cacheStatus(projectId, status) {
@@ -83,7 +99,7 @@ async function syncNow(projectId) {
   return await getStatus(projectId)
 }
 
-async function sync(projectId, { state, owner, edits }) {
+async function sync(projectId, { state, owner, edits }, isAutomatic = false) {
   const authorIds = [...new Set(edits.flatMap(edit => edit.meta.users))]
   const authors = await UserGetter.promises.getUsers(authorIds.filter(Boolean), {
     first_name: 1,
@@ -91,16 +107,24 @@ async function sync(projectId, { state, owner, edits }) {
     email: 1,
   })
 
-  await doGitMerge(
-    owner,
-    projectId,
-    getCommitMessage(authors),
-    state.mergeStatus === 'conflict'
-  )
+  try {
+    await doGitMerge(
+      owner,
+      projectId,
+      getCommitMessage(authors),
+      state.mergeStatus === 'conflict',
+      isAutomatic
+    )
+  } catch (err) {
+    failedAt.set(projectId, Date.now())
+    statusCache.delete(projectId)
+    throw err
+  }
+  failedAt.delete(projectId)
   cacheStatus(
     projectId,
     SyncStateManager.getProjectState(projectId).then(state =>
-      toStatus({ state, commits: [], edits: [] })
+      toStatus({ state, commits: [], edits: [], failed: false })
     )
   )
 }
@@ -109,11 +133,12 @@ async function syncDueProjects() {
   const states = await GitHubSyncProjectStates.find({}, { projectId: 1 }).lean()
   for (const state of states) {
     const projectId = state.projectId.toString()
+    if (failedAt.get(projectId) > Date.now() - RETRY_MS) continue
     try {
       const seen = await inspect(projectId)
       if (!seen || seen.diverged) continue
       if (seen.state.mergeStatus === 'conflict' || isDue(seen, quietMs)) {
-        await sync(projectId, seen)
+        await sync(projectId, seen, true)
       }
     } catch (err) {
       logger.warn({ err, projectId }, 'GitHub auto sync failed')

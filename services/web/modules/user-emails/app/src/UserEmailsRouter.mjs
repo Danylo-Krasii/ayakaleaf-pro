@@ -37,6 +37,7 @@ function refuseWithLdapOrSaml(req, res, next) {
 }
 
 async function refuseUnconfirmedEmail(req, res, next) {
+  delete req.body.__proto__
   const { email } = req.body
   delete req.body.email
   if (email != null && !req.externalAuthenticationSystemUsed()) {

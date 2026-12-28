@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const modulePath = '../../../app/src/AutoSyncManager.mjs'
 const core = '../../../../../app/src/Features'
 const github = '../../../../github-sync/app'
+const userFeatures = '../../../../instance-features/app/src/UserFeatures.mjs'
 const projectId = '6b3252102c6830a9900d1139'
 
 describe('AutoSyncManager', function () {
@@ -12,6 +13,7 @@ describe('AutoSyncManager', function () {
     ctx.overview = { commits: [], diverged: false, isProjectUpdated: false }
     ctx.getMergeOverview = vi.fn(async () => ctx.overview)
     ctx.updateOne = vi.fn()
+    ctx.hasGitHub = true
     ctx.doGitMerge = vi.fn(async () => {
       ctx.state = { ...ctx.state, lastSyncCommit: 'new' }
       ctx.overview = { ...ctx.overview, diverged: true }
@@ -22,8 +24,15 @@ describe('AutoSyncManager', function () {
     vi.doMock(`${core}/User/UserGetter.mjs`, () => ({
       default: { promises: { getUsers: async () => [] } },
     }))
+    vi.doMock(userFeatures, () => ({
+      userHasFeature: async (userId, feature) =>
+        userId === 'owner' && feature === 'github' && ctx.hasGitHub,
+    }))
     vi.doMock(`${github}/models/githubSyncProjectStates.mjs`, () => ({
-      GitHubSyncProjectStates: { updateOne: ctx.updateOne },
+      GitHubSyncProjectStates: {
+        updateOne: ctx.updateOne,
+        find: () => ({ lean: async () => [{ projectId }] }),
+      },
     }))
     vi.doMock(`${github}/src/GitHubSyncHandler.mjs`, () => ({
       default: { getMergeOverview: ctx.getMergeOverview },
@@ -38,6 +47,10 @@ describe('AutoSyncManager', function () {
       doGitMerge: ctx.doGitMerge,
     }))
     ctx.manager = (await import(modulePath)).default
+  })
+
+  afterEach(function () {
+    vi.useRealTimers()
   })
 
   it('does not ask GitHub again right after a sync', async function (ctx) {
@@ -63,5 +76,39 @@ describe('AutoSyncManager', function () {
       status: 'diverged',
     })
     expect(ctx.updateOne).not.toHaveBeenCalled()
+  })
+
+  it('shows a failed sync until a sync succeeds', async function (ctx) {
+    ctx.overview.commits = [{}]
+    ctx.doGitMerge.mockRejectedValueOnce(new Error('GitHub is down'))
+    await expect(ctx.manager.syncNow(projectId)).to.be.rejectedWith('GitHub is down')
+    expect(await ctx.manager.getStatus(projectId)).to.include({ failed: true, commits: 1 })
+    expect(await ctx.manager.syncNow(projectId)).to.include({ failed: false })
+  })
+
+  it('shows a failed status check and does not repeat it at once', async function (ctx) {
+    ctx.getMergeOverview.mockRejectedValue(new Error('Invalid token'))
+    for (let poll = 0; poll < 3; poll++) {
+      expect(await ctx.manager.getStatus(projectId)).to.deep.equal({ linked: true, failed: true })
+    }
+    expect(ctx.getMergeOverview).toHaveBeenCalledOnce()
+  })
+
+  it('repeats a failed automatic sync after one hour', async function (ctx) {
+    vi.useFakeTimers()
+    ctx.overview.commits = [{}]
+    ctx.doGitMerge.mockRejectedValue(new Error('GitHub refuses the merge'))
+    ctx.manager.start()
+    await vi.advanceTimersByTimeAsync(60 * 60_000)
+    expect(ctx.doGitMerge).toHaveBeenCalledOnce()
+    expect(ctx.doGitMerge.mock.calls[0].at(-1)).to.equal(true)
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect(ctx.doGitMerge).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops when an administrator turns GitHub off for the owner', async function (ctx) {
+    ctx.hasGitHub = false
+    expect(await ctx.manager.syncNow(projectId)).to.deep.equal({ linked: false })
+    expect(ctx.doGitMerge).not.toHaveBeenCalled()
   })
 })

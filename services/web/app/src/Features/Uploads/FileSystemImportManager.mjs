@@ -20,7 +20,7 @@ export default {
   },
 }
 
-const OLD_CYRILLIC_READ_AS_LATIN1 = /[\u00c0-\u00ff]{4}/
+const OLD_CYRILLIC_READ_AS_LATIN1 = /[\u0080-\u00ff]{4}/
 
 async function addDoc(userId, projectId, folderId, name, lines, replace) {
   if (replace) {
@@ -202,7 +202,7 @@ async function importFile(fsPath, projectPath) {
   } else {
     const content = await fs.promises.readFile(fsPath, encoding)
     if (encoding === 'latin1' && OLD_CYRILLIC_READ_AS_LATIN1.test(content)) {
-      throw new NotUtf8FileError(filename)
+      throw new NotUtf8FileError(projectPath.slice(1))
     }
     // Handle Unix, DOS and classic Mac newlines
     const lines = content.split(/\r\n|\n|\r/)

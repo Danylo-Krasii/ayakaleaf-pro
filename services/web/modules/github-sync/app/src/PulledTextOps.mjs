@@ -7,6 +7,7 @@ const { diffAsTextOperation } = diff
 // The changes from `base` to `pulled`, as ShareJS ops on `live`: text that was
 // typed since `base` stays
 export function getPulledTextOps(base, live, pulled) {
+  if (live === pulled) return []
   const file = new StringFileData(base)
   const [, operation] = TextOperation.transform(
     diffAsTextOperation(file, live),

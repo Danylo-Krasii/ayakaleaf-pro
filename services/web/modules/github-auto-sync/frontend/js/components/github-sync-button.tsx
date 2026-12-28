@@ -14,6 +14,7 @@ const REFRESH_MS = 30_000
 
 type SyncState = {
   linked: boolean
+  failed?: boolean
   status: 'clean' | 'conflict' | 'diverged'
   commits: number
   edited: boolean
@@ -31,7 +32,7 @@ type Mode =
 
 function getMode(state: SyncState, isSyncing: boolean, isError: boolean): Mode {
   if (isSyncing) return 'syncing'
-  if (isError) return 'error'
+  if (isError || state.failed) return 'error'
   if (state.status !== 'clean') return state.status
   if (state.commits > 0) return 'news'
   return state.edited ? 'edited' : 'synced'

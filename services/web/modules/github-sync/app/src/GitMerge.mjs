@@ -21,15 +21,15 @@ import DocumentUpdaterHandler from '../../../../app/src/Features/DocumentUpdater
 
 const SyncLockManager = LockManager.withTimeout(300) // 5 min
 
-export async function doGitMerge(userId, projectId, message, claimConflictIsResolved) {
+export async function doGitMerge(userId, projectId, message, claimConflictIsResolved, isAutomatic = false) {
   return await SyncLockManager.promises.runWithLock(
     'gitSync',
     projectId,
-    () => doGitMergeWithoutLock(userId, projectId, message, claimConflictIsResolved)
+    () => doGitMergeWithoutLock(userId, projectId, message, claimConflictIsResolved, isAutomatic)
   )
 }
 
-async function doGitMergeWithoutLock(userId, projectId, message, claimConflictIsResolved) {
+async function doGitMergeWithoutLock(userId, projectId, message, claimConflictIsResolved, isAutomatic) {
   const projectSyncState = await SyncStateManager.getProjectState(projectId)
   if (!projectSyncState) throw new GitNotLinkedError(projectId)
   const {
@@ -69,7 +69,7 @@ async function doGitMergeWithoutLock(userId, projectId, message, claimConflictIs
           if (err instanceof NotFoundError) return false
           throw err
         })
-      if (branchExists) return { mergeStatus, repoFullName, unmergedBranchName }
+      if (branchExists || isAutomatic) return { mergeStatus, repoFullName, unmergedBranchName }
       // The branch was deleted unmerged and its commits may be gone: rebuild
       // it from the Overleaf history, as after a force push
       syncStatus = 'diverged'
@@ -552,7 +552,7 @@ async function applyGitSnapshotToProject({ token, userId, projectId, repoFullNam
   }
 
   for (const path of Object.keys(historySnapshot)) {
-    if (blobPaths.has(path)) continue
+    if (blobPaths.has(path) || isGitHubSetting(path)) continue
     deletions.push(path)
   }
 
@@ -596,9 +596,13 @@ async function applyGitSnapshotToProject({ token, userId, projectId, repoFullNam
   } finally {
     await Promise.all(downloads.filter(download => download.value).map(download => unlink(download.value).catch(() => {})))
   }
+  const latestSnapshot = deletions.length > 0
+    ? await HistoryManager.getProjectSnapshot(projectId, await HistoryManager.latestVersion(projectId))
+    : {}
   const localLimit = pLimit(5)
   await Promise.all(
     deletions.map(path => localLimit(async () => {
+      if (getEntryHash(latestSnapshot[path]) !== getEntryHash(historySnapshot[path])) return
       try {
         await EditorController.promises.deleteEntityWithPath(projectId, '/' + path, 'github', userId)
       } catch (err) {
@@ -730,19 +734,23 @@ async function mergeWithTempBranch(
     const mergeCommit =
       await api.mergeBranch(token, repoFullName, branchName, tempBranchName)
 
-    try {
-      await api.deleteBranch(token, repoFullName, tempBranchName)
-    } catch (err) {
-      logger.warn({ err, repoFullName, tempBranchName }, 'Delete temp branch failed')
-    }
-
+    await deleteTempBranch(token, repoFullName, tempBranchName)
     return { conflict: false, mergeCommit }
 
   } catch (err) {
     if (err instanceof GitConflictError) {
       return { conflict: true, tempBranchName }
     }
+    await deleteTempBranch(token, repoFullName, tempBranchName)
     throw err
+  }
+}
+
+async function deleteTempBranch(token, repoFullName, tempBranchName) {
+  try {
+    await api.deleteBranch(token, repoFullName, tempBranchName)
+  } catch (err) {
+    logger.warn({ err, repoFullName, tempBranchName }, 'Delete temp branch failed')
   }
 }
 
@@ -839,7 +847,7 @@ function generateBranchName() {
 
 // Workflows run with the secrets of the repository: people who may only edit the
 // text must not change them through the account of the project owner
-function isGitHubSetting(path) {
+export function isGitHubSetting(path) {
   return path.startsWith('.github/')
 }
 

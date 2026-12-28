@@ -1,19 +1,20 @@
 import { isUtf8 } from 'node:buffer'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import Settings from '@overleaf/settings'
 import { fetchJson } from '@overleaf/fetch-utils'
 import RedisWrapper from '@overleaf/redis-wrapper'
 import DocumentUpdaterHandler from '../../../../app/src/Features/DocumentUpdater/DocumentUpdaterHandler.mjs'
 import ProjectEntityHandler from '../../../../app/src/Features/Project/ProjectEntityHandler.mjs'
 import UpdateMerger from '../../../../app/src/Features/ThirdPartyDataStore/UpdateMerger.mjs'
+import FileTypeManager from '../../../../app/src/Features/Uploads/FileTypeManager.mjs'
 import HistoryManager from './HistoryManager.mjs'
 import { getPulledTextOps } from './PulledTextOps.mjs'
 
 const rclient = RedisWrapper.createClient(Settings.redis.documentupdater)
 
-// Writes a pulled file into the project. A document that existed at `version`,
-// the version that was exported to GitHub, is merged with the text that people
-// typed since then. Any other file is replaced.
+// Writes a pulled file into the project. A document is merged with the text that
+// people typed since `version`, the version that was exported to GitHub. Any
+// other file is replaced.
 export async function mergePulledFile({
   userId,
   projectId,
@@ -27,11 +28,11 @@ export async function mergePulledFile({
 
   const { docs } = await ProjectEntityHandler.promises.getAllEntities(projectId)
   const doc = docs.find(entry => entry.path === `/${path}`)?.doc
-  if (!doc || !exportedFile) return await replace()
-  if ((await stat(fsPath)).size > Settings.max_doc_length) return await replace()
+  if (!doc) return await replace()
 
   const blob = await readFile(fsPath)
-  if (!isUtf8(blob) || blob.includes(0)) return await replace()
+  const pulled = blob.toString()
+  if (!isUtf8(blob) || !FileTypeManager.isEditable(pulled)) return await replace()
 
   const docId = doc._id.toString()
   const live = await fetchJson(
@@ -39,16 +40,17 @@ export async function mergePulledFile({
   )
   if (live.type === 'history-ot') return await replace()
 
-  const base =
-    exportedFile.data?.content ??
-    Buffer.from(
-      await HistoryManager.getProjectFileBuffer(projectId, version, path),
-      'base64'
-    ).toString()
+  const base = exportedFile
+    ? (exportedFile.data?.content ??
+      Buffer.from(
+        await HistoryManager.getProjectFileBuffer(projectId, version, path),
+        'base64'
+      ).toString())
+    : ''
   const op = getPulledTextOps(
     base,
     live.lines.join('\n'),
-    blob.toString().replace(/\r\n?/g, '\n')
+    pulled.replace(/\r\n?/g, '\n')
   )
   if (op.length === 0) return
 
@@ -61,6 +63,5 @@ export async function mergePulledFile({
     meta: { user_id: userId, type: 'external', source: 'github', ts: Date.now() },
   }
   await rclient.rpush(`PendingProjectUpdates:{${projectId}}`, JSON.stringify(update))
-  await rclient.rpush('pending-updates-list', projectId.toString())
   await DocumentUpdaterHandler.promises.flushDocToMongo(projectId, docId)
 }

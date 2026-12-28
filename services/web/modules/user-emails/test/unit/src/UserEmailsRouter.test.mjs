@@ -72,6 +72,12 @@ describe('UserEmailsRouter', function () {
     expect(ctx.forbidden).toHaveBeenCalledTimes(4)
   })
 
+  it('ignores an address that is hidden in the prototype', async function (ctx) {
+    const body = JSON.parse('{"__proto__":{"email":"other@example.com"},"first_name":"Ada"}')
+    expect(await ctx.post(body)).to.equal(true)
+    expect(Object.assign({}, body).email).to.equal(undefined)
+  })
+
   it('saves the other settings without the address', async function (ctx) {
     for (const email of ['me@example.com', ' Me@Example.com']) {
       const body = { email, first_name: 'Ada' }
