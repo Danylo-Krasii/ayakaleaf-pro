@@ -142,14 +142,14 @@ export function buildTrackedChangeTools({ userId, projectId }) {
         const byDoc = await findChanges(projectId, ids)
         // as the track-changes module accepts them
         for (const [docId, changeIds] of byDoc) {
-          EditorRealTimeController.emitToRoom(
+          await DocumentUpdaterHandler.promises.acceptChanges(
             projectId,
-            'accept-changes',
             docId,
             changeIds
           )
-          await DocumentUpdaterHandler.promises.acceptChanges(
+          EditorRealTimeController.emitToRoom(
             projectId,
+            'accept-changes',
             docId,
             changeIds
           )

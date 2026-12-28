@@ -72,7 +72,7 @@ jobs:
           - group: References and Learn
             suites: reference-picker tpr-webmodule learn
           - group: Compile and Templates
-            suites: sandboxed-compiles pandoc python-runner template-gallery open-in-overleaf
+            suites: sandboxed-compiles pandoc template-gallery open-in-overleaf
     steps: &steps
       - name: "Checkout Current Repository"
         uses: actions/checkout@v7

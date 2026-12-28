@@ -77,6 +77,9 @@ export default function ErrorMessage({
           </DangerMessage>
         )
 
+      case 'file_is_not_utf8':
+        return <DangerMessage>{t('file_is_not_utf8')}</DangerMessage>
+
       case 'rate-limit-hit':
         return (
           <DangerMessage>

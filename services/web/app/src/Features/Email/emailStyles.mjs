@@ -4,9 +4,9 @@ export const colors = {
   textDark: '#1b222c',
   textMuted: '#495365',
   background: '#f4f5f6',
-  ctaGreen: '#098842',
+  ctaGreen: '#81413a',
   ctaText: '#ffffff',
-  linkGreen: '#1e6b41',
-  linkHover: '#155a30',
-  logoGreen: '#04652f',
+  linkGreen: '#6c322c',
+  linkHover: '#5f2c27',
+  logoGreen: '#81413a',
 }

@@ -9,11 +9,20 @@ const rateLimiter = new RateLimiter('password_reset_rate_limit', {
   duration: 60,
 })
 
+const setPasswordRateLimiter = new RateLimiter('password_set_rate_limit', {
+  points: 60,
+  duration: 60,
+})
+
 export default {
   apply(webRouter) {
     const rateLimit = RateLimiterMiddleware.rateLimit(rateLimiter, {
       ipOnly: true,
     })
+    const rateLimitSetPassword = RateLimiterMiddleware.rateLimit(
+      setPasswordRateLimiter,
+      { ipOnly: true }
+    )
 
     webRouter.get(
       '/user/password/reset',
@@ -29,12 +38,12 @@ export default {
 
     webRouter.get(
       '/user/password/set',
-      rateLimit,
+      rateLimitSetPassword,
       PasswordResetController.renderSetPasswordForm
     )
     webRouter.post(
       '/user/password/set',
-      rateLimit,
+      rateLimitSetPassword,
       PasswordResetController.setNewUserPassword
     )
     AuthenticationController.addEndpointToLoginWhitelist('/user/password/set')

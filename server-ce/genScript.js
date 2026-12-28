@@ -20,7 +20,7 @@ switch (process.argv.pop()) {
           console.log('export CYPRESS_INSTALL_BINARY=0')
 
           // install webpack and frontend dependencies
-          console.log('yarn install || yarn install || yarn install')
+          console.log('yarn install --immutable || yarn install --immutable || yarn install --immutable')
           // list the translation keys the frontend uses, webpack bundles only those
           console.log('yarn run extract-translations')
           // run webpack

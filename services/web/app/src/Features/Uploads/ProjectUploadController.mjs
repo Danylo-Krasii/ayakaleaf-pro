@@ -9,7 +9,7 @@ import SessionManager from '../Authentication/SessionManager.mjs'
 import EditorController from '../Editor/EditorController.mjs'
 import ProjectLocator from '../Project/ProjectLocator.mjs'
 import Settings from '@overleaf/settings'
-import { InvalidZipFileError } from './ArchiveErrors.mjs'
+import { InvalidZipFileError, NotUtf8FileError } from './ArchiveErrors.mjs'
 import { expressify } from '@overleaf/promise-utils'
 import {
   DuplicateNameError,
@@ -109,7 +109,7 @@ function uploadProject(req, res) {
         if (error instanceof InvalidZipFileError) {
           return res.status(422).json({
             success: false,
-            error: req.i18n.translate(error.message),
+            error: req.i18n.translate(error.message, error.info),
           })
         } else {
           return res.status(500).json({
@@ -198,6 +198,11 @@ async function uploadFile(req, res) {
           return res.status(422).json({
             success: false,
             error: 'project_has_too_many_files',
+          })
+        } else if (error instanceof NotUtf8FileError) {
+          return res.status(422).json({
+            success: false,
+            error: 'file_is_not_utf8',
           })
         } else if (error.message === 'folder_not_found') {
           return res.status(422).json({

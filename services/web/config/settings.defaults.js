@@ -861,7 +861,7 @@ module.exports = {
       standard: process.env.RATE_LIMIT_AUTO_COMPILE_STANDARD || 25,
     },
     login: {
-      ip: { points: 20, subnetPoints: 200, duration: 60 },
+      ip: { points: 60, subnetPoints: 200, duration: 60 },
       email: { points: 10, duration: 120 },
     },
   },
@@ -1370,6 +1370,8 @@ module.exports = {
   },
 
   enablePandocConversions: process.env.ENABLE_PANDOC_CONVERSIONS === 'true',
+
+  catchErrors: true,
 }
 
 module.exports.mergeWith = function (overrides) {
@@ -1380,7 +1382,6 @@ module.exports.splitTestOverrides = {
   'history-ranges-support': 'enabled',
   'revert-file': 'enabled',
   'revert-project': 'enabled',
-  'overleaf-code': 'enabled',
   'editor-tabs': 'enabled',
   'import-docx': 'enabled',
   'import-markdown': 'enabled',

@@ -152,6 +152,17 @@ describe('FileSystemImportManager', function () {
       })
     })
 
+    it('should refuse documents with an old Cyrillic encoding', async function (ctx) {
+      const cp1251 = Buffer.from('cff0e8e2b3f2', 'hex')
+      fs.writeFileSync(path.join(ctx.importPath, 'thesis.tex'), cp1251)
+      await expect(
+        ctx.FileSystemImportManager.promises.importDir(ctx.importPath)
+      ).to.be.rejected.and.eventually.deep.include({
+        message: 'x_is_not_utf8',
+        info: { filename: 'thesis.tex' },
+      })
+    })
+
     it('should import documents with utf16-le encoding', function (ctx) {
       expect(ctx.entries).to.deep.include({
         type: 'doc',

@@ -89,7 +89,7 @@ const rateLimiters = {
     duration: 60,
   }),
   canSkipCaptcha: new RateLimiter('can-skip-captcha', {
-    points: 20,
+    points: 60,
     duration: 60,
   }),
   changePassword: new RateLimiter('change-password', {
@@ -253,7 +253,7 @@ async function initialize(webRouter, privateApiRouter, publicApiRouter) {
 
   webRouter.post(
     '/login',
-    RateLimiterMiddleware.rateLimit(overleafLoginRateLimiter), // rate limit IP (20 / 60s)
+    RateLimiterMiddleware.rateLimit(overleafLoginRateLimiter), // rate limit IP (60 / 60s)
     RateLimiterMiddleware.loginRateLimitEmail(), // rate limit email (10 / 120s)
     CaptchaMiddleware.validateCaptcha('login'),
     AuthenticationController.passportLogin
@@ -278,7 +278,7 @@ async function initialize(webRouter, privateApiRouter, publicApiRouter) {
     webRouter.get('/login/legacy', UserPagesController.loginPage)
     webRouter.post(
       '/login/legacy',
-      RateLimiterMiddleware.rateLimit(overleafLoginRateLimiter), // rate limit IP (20 / 60s)
+      RateLimiterMiddleware.rateLimit(overleafLoginRateLimiter), // rate limit IP (60 / 60s)
       RateLimiterMiddleware.loginRateLimitEmail(), // rate limit email (10 / 120s)
       CaptchaMiddleware.validateCaptcha('login'),
       AuthenticationController.passportLogin

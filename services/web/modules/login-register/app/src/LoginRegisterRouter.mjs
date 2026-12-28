@@ -8,10 +8,10 @@ import RateLimiterMiddleware from "../../../../app/src/Features/Security/RateLim
 import CaptchaMiddleware from "../../../../app/src/Features/Captcha/CaptchaMiddleware.mjs"
 import { RateLimiter } from "../../../../app/src/infrastructure/RateLimiter.mjs"
 
-// Limit registration attempts to 3 per minute per IP
+// Limit registration attempts to 60 per minute per IP
 const registrationRateLimiters = {
   postRegister: new RateLimiter('postRegister', {
-    points: 5,
+    points: 60,
     duration: 60,
   }),
 }
@@ -65,7 +65,7 @@ export default {
       return !(layer.route && layer.route.path === '/login' && (layer.route.methods.get || (layer.route.methods.post && localLoginDisabled())))
     })
 
-    webRouter.get('/login', LoginController.loginPage)
+    webRouter.get('/login', expressify(LoginController.loginPage))
     AuthenticationController.addEndpointToLoginWhitelist('/login')
     // Where suspended users are sent on login, they have no session
     AuthenticationController.addEndpointToLoginWhitelist('/account-suspended')
@@ -73,7 +73,7 @@ export default {
     AuthenticationController.addEndpointToLoginWhitelist('/login/can-skip-captcha')
 
     if (Settings.ldap && Settings.ldap.enable) {
-      webRouter.get('/ldap/login', LoginController.ldapLoginPage)
+      webRouter.get('/ldap/login', expressify(LoginController.ldapLoginPage))
       AuthenticationController.addEndpointToLoginWhitelist('/ldap/login')
     }
   },

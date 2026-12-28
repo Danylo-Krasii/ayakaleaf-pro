@@ -1,5 +1,6 @@
 import Settings from '@overleaf/settings'
 import AuthenticationController from '../../../../app/src/Features/Authentication/AuthenticationController.mjs'
+import SessionManager from '../../../../app/src/Features/Authentication/SessionManager.mjs'
 import CaptchaMiddleware from '../../../../app/src/Features/Captcha/CaptchaMiddleware.mjs'
 import HttpErrorHandler from '../../../../app/src/Features/Errors/HttpErrorHandler.mjs'
 import RateLimiterMiddleware from '../../../../app/src/Features/Security/RateLimiterMiddleware.mjs'
@@ -32,8 +33,31 @@ function refuseWithLdapOrSaml(req, res, next) {
   next()
 }
 
+function refuseUnconfirmedEmail(req, res, next) {
+  const { email } = req.body
+  delete req.body.email
+  if (
+    email != null &&
+    email !== SessionManager.getSessionUser(req.session).email &&
+    !req.externalAuthenticationSystemUsed()
+  ) {
+    return HttpErrorHandler.forbidden(
+      req,
+      res,
+      'Only an administrator can change the email address on this site.'
+    )
+  }
+  next()
+}
+
 export default {
   apply(webRouter) {
+    webRouter.post(
+      '/user/settings',
+      AuthenticationController.requireLogin(),
+      refuseUnconfirmedEmail
+    )
+
     // Every new email is confirmed by a code sent to it
     if (!Settings.email?.parameters) {
       return

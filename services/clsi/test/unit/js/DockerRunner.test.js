@@ -546,6 +546,18 @@ describe('DockerRunner', () => {
         })
       })
 
+      it('should limit the processor, the processes and the file size', ctx => {
+        const { HostConfig } =
+          ctx.DockerRunner._runAndWaitForContainer.lastCall.args[0]
+        expect(HostConfig.NanoCpus).to.equal(1e9)
+        expect(HostConfig.PidsLimit).to.equal(512)
+        expect(HostConfig.Ulimits).to.deep.include({
+          Name: 'fsize',
+          Soft: 536870912,
+          Hard: 536870912,
+        })
+      })
+
       it('should call the callback', ctx => {
         ctx.callback.calledWith(null, ctx.output).should.equal(true)
       })

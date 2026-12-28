@@ -4,6 +4,7 @@ import { callbackify } from 'node:util'
 import EditorController from '../Editor/EditorController.mjs'
 import Errors from '../Errors/Errors.js'
 import FileTypeManager from './FileTypeManager.mjs'
+import { NotUtf8FileError } from './ArchiveErrors.mjs'
 import SafePath from '../Project/SafePath.mjs'
 import logger from '@overleaf/logger'
 import OError from '@overleaf/o-error'
@@ -18,6 +19,8 @@ export default {
     importFile,
   },
 }
+
+const OLD_CYRILLIC_READ_AS_LATIN1 = /[\u00c0-\u00ff]{4}/
 
 async function addDoc(userId, projectId, folderId, name, lines, replace) {
   if (replace) {
@@ -198,6 +201,9 @@ async function importFile(fsPath, projectPath) {
     return new FileImport(projectPath, fsPath)
   } else {
     const content = await fs.promises.readFile(fsPath, encoding)
+    if (encoding === 'latin1' && OLD_CYRILLIC_READ_AS_LATIN1.test(content)) {
+      throw new NotUtf8FileError(filename)
+    }
     // Handle Unix, DOS and classic Mac newlines
     const lines = content.split(/\r\n|\n|\r/)
     return new DocImport(projectPath, lines)

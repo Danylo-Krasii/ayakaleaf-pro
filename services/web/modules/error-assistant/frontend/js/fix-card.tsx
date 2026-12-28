@@ -20,7 +20,7 @@ import { boxed, muted, plain, surface } from '@modules/workbench/frontend/js/cha
 
 // The old text on light red, the fix on light green, dark text on both
 const REMOVED = { backgroundColor: 'var(--bg-danger-01)', color: 'var(--content-primary-dark)' }
-const ADDED = { backgroundColor: 'var(--bg-accent-01)', color: 'var(--content-primary-dark)', textDecoration: 'none' }
+const ADDED = { backgroundColor: 'var(--positive-50)', color: 'var(--content-primary-dark)', textDecoration: 'none' }
 
 function DiffRow({
   sign,

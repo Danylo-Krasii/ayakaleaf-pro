@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import useAsync from '@/shared/hooks/use-async'
 import { debugConsole } from '@/utils/debugging'
 import {
+  FetchError,
   postJSON,
   getJSON,
 } from '@/infrastructure/fetch-json'
@@ -54,8 +55,9 @@ function ImportFromGitHubModalContent({ handleHide }: { handleHide: () => void }
     isLoading: isImporting,
     isSuccess: isImported,
     isError: isErrorImport,
+    error: importError,
     runAsync: runAsyncImport,
-  } = useAsync<{ projectId: string }>()
+  } = useAsync<{ projectId: string }, FetchError>()
 
   useEffect(() => {
     if (isImported) {
@@ -173,7 +175,11 @@ function ImportFromGitHubModalContent({ handleHide }: { handleHide: () => void }
           <div className="notification-list">
             <Notification
               type="error"
-              content={t('something_went_wrong_server')}
+              content={
+                importError?.response?.status === 422
+                  ? importError.getUserFacingMessage()
+                  : t('something_went_wrong_server')
+              }
             />
           </div>
         )}

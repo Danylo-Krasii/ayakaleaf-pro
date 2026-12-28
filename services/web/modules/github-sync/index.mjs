@@ -6,6 +6,12 @@ let GitHubSyncModule = {}
 if (process.env.GITHUB_SYNC_ENABLED?.toLowerCase() === 'true') {
   logger.debug({}, 'Enabling GitHub Sync module')
 
+  if ((process.env.DOCKER_RUNNER || process.env.SANDBOXED_COMPILES) !== 'true') {
+    throw new Error(
+      'GITHUB_SYNC_ENABLED needs SANDBOXED_COMPILES=true: without it a LaTeX project can read the stored GitHub tokens'
+    )
+  }
+
   // Set before importing the app modules: GitHubApiClient reads the
   // GitHub endpoints at import time
   const siteUrl = Settings.siteUrl.replace(/\/+$/, '')

@@ -532,11 +532,11 @@ describe('RedisManager', function () {
           .should.equal(true)
       })
 
-      it('should truncate the list to 100 members', function () {
+      it('should keep the edits of ten minutes offline', function () {
         this.multi.ltrim
           .calledWith(
             `DocOps:${this.docId}`,
-            -this.RedisManager.DOC_OPS_MAX_LENGTH,
+            -1500,
             -1
           )
           .should.equal(true)

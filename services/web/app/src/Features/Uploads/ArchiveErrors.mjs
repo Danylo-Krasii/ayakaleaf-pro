@@ -27,8 +27,18 @@ export class ZipContentsTooLargeError extends InvalidZipFileError {
   }
 }
 
+export class NotUtf8FileError extends InvalidZipFileError {
+  constructor(filename) {
+    super({
+      message: 'x_is_not_utf8',
+      info: { filename },
+    })
+  }
+}
+
 export default {
   InvalidZipFileError,
   EmptyZipFileError,
   ZipContentsTooLargeError,
+  NotUtf8FileError,
 }

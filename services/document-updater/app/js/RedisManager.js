@@ -358,7 +358,7 @@ const RedisManager = {
   },
 
   DOC_OPS_TTL: 60 * minutes,
-  DOC_OPS_MAX_LENGTH: 100,
+  DOC_OPS_MAX_LENGTH: 1500,
   async updateDocument(
     projectId,
     docId,

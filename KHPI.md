@@ -14,6 +14,21 @@ This page lists what the fork changes, so that a new official version can be mer
 | A failed pull does not repeat the push, a file deleted on GitHub does not block the sync, a comment makes no empty commit, `.github/` is never changed from the editor | `github-sync`: `GitMerge.mjs` |
 | No "updated externally" window after a pull from GitHub | `editor-manager-context.tsx` |
 | The department logo, the name "KhPI LaTeX", the footer link to this source, no "Digital Science" line | `services/web/public`, `services/web/frontend/js/shared` (`svgs`, `components/sidebar`), `services/web/config/settings.defaults.js`, `server-ce/config/settings.js`, `server-ce/Dockerfile` |
+| An error in a page of a module does not stop the site (`catchErrors`), a bad link to the login page gives an error page | `services/web/config/settings.defaults.js`, `login-register`: `LoginRegisterRouter.mjs` |
+| A new email address needs a confirmation code. Without a mail server only an administrator changes it | `user-emails`: `UserEmailsRouter.mjs` |
+| No "Run" button for Python files, because the code ran with the rights of the reader's account | `splitTestOverrides` in `services/web/config/settings.defaults.js`, `.github/workflows/test_ops_image.yml` |
+| Limits for each compile: 1 processor, 512 processes, 512 MB for one file | `services/clsi/app/js/DockerRunner.mjs` |
+| The GitHub sync does not start without sandboxed compiles | `github-sync`: `index.mjs` |
+| A complete `yarn.lock`, and builds that use exactly these versions | `yarn.lock`, `develop/bin/sync`, `server-ce/genScript.js`, `.github/workflows/build_*.yml` |
+| 60 people in one network can register, set a password and log in within one minute (before: 5, 6 and 20) | `LoginRegisterRouter.mjs`, `PasswordResetRouter.mjs`, `router.mjs`, `services/web/config/settings.defaults.js` |
+| The server keeps the last 1,500 edits of a file (Overleaf: 100), so that text typed offline merges after ten minutes | `services/document-updater/app/js/RedisManager.js` |
+| The screens hide an accepted change after the server has saved it, not before | `TrackChangesController.mjs`, `TrackedChangeTools.mjs` |
+| An upload or an import with an old Cyrillic encoding (cp1251, KOI8-U) stops with a message that names the file | `FileSystemImportManager.mjs`, `ArchiveErrors.mjs`, `ProjectUploadController.mjs`, `error-message.tsx`, `github-sync`, `locales_patches/added` |
+| The colours of the department logo in place of the Overleaf green | see "Colours" |
+
+## Colours
+
+`services/web/frontend/stylesheets/foundations/colors.scss` holds the scale `$brand-*`, made from the logo colour `#81413a`. The Overleaf names `$green-*` point to it, so that the other stylesheets stay as they are. The real green is `$positive-*`, and it stays where green means success or added text. The colours of the emails are in `emailStyles.mjs`.
 
 ## Automatic sync
 
@@ -30,7 +45,9 @@ The sync uses the GitHub account of the project owner who linked the repository.
 | `OVERLEAF_APP_NAME` | KhPI LaTeX | name of the site |
 | `OVERLEAF_HEADER_IMAGE_URL` | department logo | logo in the page header |
 
-`GITHUB_SYNC_ENABLED=true` and its keys must be set as in the official documentation. Keep `SANDBOXED_COMPILES=true`: without it, a LaTeX project can read the secrets of the server, and the key of the stored GitHub tokens is one of them.
+`GITHUB_SYNC_ENABLED=true` and its keys must be set as in the official documentation. `SANDBOXED_COMPILES=true` is necessary too: without it, a LaTeX project can read the secrets of the server, and the key of the stored GitHub tokens is one of them. The site does not start when the sync is on and the sandbox is off.
+
+Put the compile folders (`data/compiles` and `data/output`) on their own disk partition. The file limit holds for one file, not for all files of a compile.
 
 ## Build
 
@@ -40,8 +57,9 @@ The workflow "Build Release Image" builds the newest `release-v*` branch and pub
 
 1. Merge `ayaka-notes/ayakaleaf-pro` into a branch of this repository.
 2. Solve the conflicts. They can only be in the files of the first table.
-3. Run the unit tests of `modules/github-sync` and `modules/github-auto-sync`.
-4. Start the new image on a test server with a linked test repository, and run the browser check. It makes two test commits.
+3. Run `develop/bin/sync`, which completes `yarn.lock`, and commit the file. The builds stop when it is not complete.
+4. Run the unit tests of the modules `github-sync`, `github-auto-sync`, `login-register` and `user-emails`, and of `services/clsi`.
+5. Start the new image on a test server with a linked test repository, and run the browser check. It makes two test commits.
 
 ```sh
 APP_URL=http://localhost:8080 APP_EMAIL=... APP_PASSWORD=... APP_PROJECT=<project id> node server-ce/test/khpi-check.mjs

@@ -89,8 +89,8 @@ const TrackChangesController = {
       const { params } = parseReq(req, acceptChangesSchema)
       const { project_id, doc_id } = params
       const change_ids = req.body.change_ids
-      EditorRealTimeController.emitToRoom(project_id, 'accept-changes', doc_id, change_ids)
       await DocumentUpdaterHandler.promises.acceptChanges(project_id, doc_id, change_ids)
+      EditorRealTimeController.emitToRoom(project_id, 'accept-changes', doc_id, change_ids)
       res.sendStatus(204)
     } catch (err) {
       next(err)

@@ -12,6 +12,9 @@ import _ from 'lodash'
 const dockerode = new Docker()
 
 const ONE_HOUR_IN_MS = 60 * 60 * 1000
+const ONE_CPU_IN_NANOCPUS = 1e9
+const MAX_PROCESSES = 512
+const MAX_FILE_SIZE_IN_BYTES = 512 * 1024 * 1024
 logger.debug('using docker runner')
 
 let containerMonitorTimeout
@@ -275,6 +278,8 @@ const DockerRunner = {
       HostConfig: {
         // Memory only takes effect inside HostConfig
         Memory: 1024 * 1024 * 1024, // 1 Gb
+        NanoCpus: ONE_CPU_IN_NANOCPUS,
+        PidsLimit: MAX_PROCESSES,
         Binds: Object.entries(volumes).map(
           ([hostVol, dockerVol]) => `${hostVol}:${dockerVol}`
         ),
@@ -284,6 +289,11 @@ const DockerRunner = {
             Name: 'cpu',
             Soft: timeoutInSeconds + 5,
             Hard: timeoutInSeconds + 10,
+          },
+          {
+            Name: 'fsize',
+            Soft: MAX_FILE_SIZE_IN_BYTES,
+            Hard: MAX_FILE_SIZE_IN_BYTES,
           },
         ],
         CapDrop: ['ALL'],
