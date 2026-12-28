@@ -198,7 +198,7 @@ const settings = {
   maintenanceMessageHTML: process.env.OVERLEAF_MAINTENANCE_MESSAGE_HTML,
 
   // The name this is used to describe your Overleaf Community Edition Installation
-  appName: process.env.OVERLEAF_APP_NAME || 'Overleaf Community Edition',
+  appName: process.env.OVERLEAF_APP_NAME || 'KhPI LaTeX',
 
   restrictInvitesToExistingAccounts:
     process.env.OVERLEAF_RESTRICT_INVITES_TO_EXISTING_ACCOUNTS === 'true',
@@ -207,7 +207,7 @@ const settings = {
     title:
       process.env.OVERLEAF_NAV_TITLE ||
       process.env.OVERLEAF_APP_NAME ||
-      'Overleaf Community Edition',
+      'KhPI LaTeX',
   },
 
   // The email address which users will be directed to as the main point of
@@ -340,9 +340,8 @@ if (process.env.OVERLEAF_RIGHT_FOOTER != null) {
   }
 }
 
-if (process.env.OVERLEAF_HEADER_IMAGE_URL != null) {
-  settings.nav.custom_logo = process.env.OVERLEAF_HEADER_IMAGE_URL
-}
+settings.nav.custom_logo =
+  process.env.OVERLEAF_HEADER_IMAGE_URL || '/img/ol-brand/logo.svg'
 
 if (process.env.OVERLEAF_HEADER_IMAGE_URL_LIGHT != null) {
   settings.nav.custom_logo_light = process.env.OVERLEAF_HEADER_IMAGE_URL_LIGHT

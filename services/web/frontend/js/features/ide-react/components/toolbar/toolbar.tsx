@@ -8,7 +8,7 @@ import ShowHistoryButton from './show-history-button'
 import RequestAccessButton from './request-access-button'
 import { useLayoutContext } from '@/shared/context/layout-context'
 import BackToEditorButton from '@/features/editor-navigation-toolbar/components/back-to-editor-button'
-import { useCallback } from 'react'
+import { ElementType, useCallback } from 'react'
 import * as eventTracking from '../../../../infrastructure/event-tracking'
 import { ToolbarLogos } from './logos'
 import { useEditorContext } from '@/shared/context/editor-context'
@@ -24,6 +24,10 @@ import OfflineIndicator from './offline-indicator'
 
 const [publishModalModules] = importOverleafModules('publishModalToolbarButton')
 const SubmitProjectButton = publishModalModules?.import.default
+const toolbarActionModules = importOverleafModules('toolbarActions') as {
+  import: { default: ElementType }
+  path: string
+}[]
 
 export const Toolbar = () => {
   const { view, restoreView, focusMode, setFocusMode, pdfLayout, setView } =
@@ -138,6 +142,11 @@ export const Toolbar = () => {
         <div className="ide-redesign-toolbar-actions">
           {!isOfflineDueToNetworkStall && <OnlineUsers />}
           <RequestAccessButton />
+          {toolbarActionModules.map(
+            ({ import: { default: ToolbarAction }, path }) => (
+              <ToolbarAction key={path} />
+            )
+          )}
           {!isRestrictedTokenMember && <ShowHistoryButton />}
           <ChangeLayoutButton />
           {shouldDisplaySubmitButton && cobranding && (

@@ -12,7 +12,7 @@ export function DsNavOverleafLogo() {
       <a href="/" aria-label={appName}>
         <img
           src={activeOverallTheme === 'dark' ? overleafLogoDark : overleafLogo}
-          alt="Overleaf, A Digital Science Solution"
+          alt={appName}
           height="59"
           width="130"
         />

@@ -173,6 +173,7 @@ async function importRepo(userId, projectName, repoFullName, defaultBranchName) 
   try {
     const projectVersion = await HistoryManager.latestVersion(project_id.toString())
     await SyncStateManager.createProjectState(project_id, {
+      linkedBy: userId,
       repoFullName,
       mergeStatus: 'clean',
       lastSyncCommit: defaultBranchHead,
@@ -233,6 +234,7 @@ async function exportProject(userId, projectId, repoOptions) {
   await api.updateBranch(token, repoFullName, defaultBranchName, initialCommit, force)
 
   return SyncStateManager.createProjectState(projectId, {
+    linkedBy: userId,
     mergeStatus: 'clean',
     defaultBranchName,
     lastSyncCommit: initialCommit,

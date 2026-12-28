@@ -6,6 +6,7 @@ const { ObjectId } = Schema
 export const GitHubSyncProjectStatesSchema = new Schema(
   {
     projectId: { type: ObjectId, ref: 'Project', required: true, unique: true },
+    linkedBy: { type: ObjectId, ref: 'User', default: null },
     repoFullName: { type: String, required: true },
     defaultBranchName: { type: String, default: null },
     mergeStatus: { type: String, enum: ['clean', 'conflict', 'diverged'], default: 'clean' },

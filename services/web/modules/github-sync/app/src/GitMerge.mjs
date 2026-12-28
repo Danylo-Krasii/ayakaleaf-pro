@@ -9,8 +9,8 @@ import api from './GitHubApiClient.mjs'
 import HistoryManager from './HistoryManager.mjs'
 import { GitConflictError, GitNotLinkedError, NotFoundError } from './GitSyncErrors.mjs'
 import TokenManager from './TokenManager.mjs'
+import { mergePulledFile } from './PulledFileMerger.mjs'
 import LockManager from '../../../../app/src/infrastructure/LockManager.mjs'
-import UpdateMerger from '../../../../app/src/Features/ThirdPartyDataStore/UpdateMerger.mjs'
 import FileWriter from '../../../../app/src/infrastructure/FileWriter.mjs'
 import SafePath from '../../../../app/src/Features/Project/SafePath.mjs'
 import ProjectGetter from '../../../../app/src/Features/Project/ProjectGetter.mjs'
@@ -144,6 +144,7 @@ async function resolveCleanSyncState(
       projectId,
       repoFullName,
       lastSyncCommit,
+      currentVersion,
     })
 
     await SyncStateManager.updateProjectState(projectId, { lastSyncVersion, lastSyncCommit })
@@ -175,6 +176,7 @@ async function resolveCleanSyncState(
       projectId,
       repoFullName,
       lastSyncCommit,
+      currentVersion,
     })
     await SyncStateManager.updateProjectState(projectId, { lastSyncVersion, lastSyncCommit })
     return null
@@ -185,15 +187,10 @@ async function resolveCleanSyncState(
     try {
       await api.updateBranch(token, repoFullName, defaultBranchName, olBranchHead)
 
-      const lastSyncCommit = olBranchHead
-      const lastSyncVersion = await applyGitSnapshotToProject({
-        token,
-        userId,
-        projectId,
-        repoFullName,
-        lastSyncCommit,
+      await SyncStateManager.updateProjectState(projectId, {
+        lastSyncVersion: currentVersion,
+        lastSyncCommit: olBranchHead,
       })
-      await SyncStateManager.updateProjectState(projectId, { lastSyncVersion, lastSyncCommit })
       return null
 
     } catch (err) {
@@ -219,6 +216,11 @@ async function resolveCleanSyncState(
     })
     return tempBranchName
   } else {
+    // The push is done: if the pull below fails, the next sync starts from here
+    await SyncStateManager.updateProjectState(projectId, {
+      lastSyncVersion: currentVersion,
+      lastSyncCommit: olBranchHead,
+    })
     const lastSyncCommit = mergeCommit
     const lastSyncVersion = await applyGitSnapshotToProject({
       token,
@@ -226,6 +228,7 @@ async function resolveCleanSyncState(
       projectId,
       repoFullName,
       lastSyncCommit,
+      currentVersion,
     })
     await SyncStateManager.updateProjectState(projectId, { lastSyncVersion, lastSyncCommit })
     return null
@@ -251,6 +254,7 @@ async function resolveConflictSyncState(
       projectId,
       repoFullName,
       lastSyncCommit,
+      currentVersion,
     })
 
     await SyncStateManager.updateProjectState(projectId, {
@@ -287,6 +291,7 @@ async function resolveConflictSyncState(
       projectId,
       repoFullName,
       lastSyncCommit,
+      currentVersion,
     })
 
     await SyncStateManager.updateProjectState(projectId, {
@@ -319,7 +324,15 @@ async function resolveConflictSyncState(
     })
     return tempBranchName
   } else {
-    // merge succeeded
+    // merge succeeded; if the pull below fails, the next sync starts from here
+    await SyncStateManager.updateProjectState(projectId, {
+      mergeStatus: 'clean',
+      lastSyncVersion: currentVersion,
+      lastSyncCommit: newOlBranchHead,
+      conflictVersion: null,
+      unmergedBranchName: null,
+      unmergedBranchHead: null
+    })
     const lastSyncCommit = mergeCommit
     const lastSyncVersion = await applyGitSnapshotToProject({
       token,
@@ -327,15 +340,9 @@ async function resolveConflictSyncState(
       projectId,
       repoFullName,
       lastSyncCommit,
+      currentVersion,
     })
-    await SyncStateManager.updateProjectState(projectId, {
-      mergeStatus: 'clean',
-      lastSyncVersion,
-      lastSyncCommit,
-      conflictVersion: null,
-      unmergedBranchName: null,
-      unmergedBranchHead: null
-    })
+    await SyncStateManager.updateProjectState(projectId, { lastSyncVersion, lastSyncCommit })
     return null
   }
 }
@@ -361,6 +368,7 @@ async function resolveDetachedSyncState(
       projectId,
       repoFullName,
       lastSyncCommit,
+      currentVersion,
     })
     await SyncStateManager.updateProjectState(projectId, { mergeStatus: 'clean', lastSyncVersion, lastSyncCommit })
     return null
@@ -416,6 +424,7 @@ async function resolveDetachedSyncState(
       projectId,
       repoFullName,
       lastSyncCommit,
+      currentVersion,
     })
     await SyncStateManager.updateProjectState(projectId, { mergeStatus: 'clean', lastSyncVersion, lastSyncCommit })
     return null
@@ -495,6 +504,7 @@ async function resolveDetachedSyncState(
       projectId,
       repoFullName,
       lastSyncCommit,
+      currentVersion,
     })
     await SyncStateManager.updateProjectState(projectId, { mergeStatus: 'clean', lastSyncVersion, lastSyncCommit })
     return null
@@ -512,13 +522,14 @@ async function resolveDetachedSyncState(
 }
 
 // ----------- Helpers
-async function applyGitSnapshotToProject({ token, userId, projectId, repoFullName, lastSyncCommit }) {
+// `currentVersion` is the version that was exported, not the latest one: files
+// that people changed or created since then must stay
+async function applyGitSnapshotToProject({ token, userId, projectId, repoFullName, lastSyncCommit, currentVersion }) {
 
   const invalidFiles = []
   const updates = []
   const deletions = []
 
-  const currentVersion = await HistoryManager.latestVersion(projectId)
   const historySnapshot = await HistoryManager.getProjectSnapshot(projectId, currentVersion)
   const blobMap = await getGitBlobMap(token, repoFullName, lastSyncCommit)
   const blobPaths = new Set()
@@ -533,7 +544,7 @@ async function applyGitSnapshotToProject({ token, userId, projectId, repoFullNam
 
     blobPaths.add(path)
 
-    const hstSha = historySnapshot[path]?.data?.hash
+    const hstSha = getEntryHash(historySnapshot[path])
     // File at path is not changed, do not touch it
     if (hstSha === sha) continue
 
@@ -573,7 +584,14 @@ async function applyGitSnapshotToProject({ token, userId, projectId, repoFullNam
     const failed = downloads.find(download => download.status === 'rejected')
     if (failed) throw failed.reason
     for (const [index, path] of updates.entries()) {
-      await UpdateMerger.promises._mergeUpdate(userId, projectId, '/' + path, downloads[index].value, 'github')
+      await mergePulledFile({
+        userId,
+        projectId,
+        path,
+        fsPath: downloads[index].value,
+        exportedFile: historySnapshot[path],
+        version: currentVersion,
+      })
     }
   } finally {
     await Promise.all(downloads.filter(download => download.value).map(download => unlink(download.value).catch(() => {})))
@@ -625,6 +643,7 @@ async function buildDetachedSyncPlan({
   ])
 
   for (const path of allPaths) {
+    if (isGitHubSetting(path)) continue
     const baseHash = getEntryHash(baseSnapshot[path])
     const localHash = getEntryHash(localSnapshot[path])
     const remoteHash = remoteBlobMap[path] || null
@@ -683,6 +702,8 @@ async function createCommitFromEntries({
 }) {
   const baseTree = await api.getCommitTree(token, repoFullName, parentCommit)
   const newTree = await api.createTree(token, repoFullName, entries, baseTree)
+  // e.g. only a comment was added
+  if (newTree === baseTree) return null
   return api.createCommit(token, repoFullName, {
     tree: newTree,
     parents: [parentCommit],
@@ -769,6 +790,18 @@ async function exportChangesToGit({
   for (const path of upsertPaths) {
     if (deletePaths.has(path)) deletePaths.delete(path)
   }
+  for (const paths of [deletePaths, upsertPaths]) {
+    for (const path of paths) {
+      if (isGitHubSetting(path)) paths.delete(path)
+    }
+  }
+  // GitHub refuses to delete a path that it does not have
+  if (deletePaths.size > 0) {
+    const blobMap = await getGitBlobMap(token, repoFullName, baseCommit)
+    for (const path of deletePaths) {
+      if (!blobMap[path]) deletePaths.delete(path)
+    }
+  }
 
   // this can happen when a file is created and then removed
   if (deletePaths.size === 0 && upsertPaths.size === 0) return null
@@ -802,6 +835,12 @@ function generateBranchName() {
   const d = new Date()
   const pad = n => `${n}`.padStart(2, '0')
   return `overleaf-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`
+}
+
+// Workflows run with the secrets of the repository: people who may only edit the
+// text must not change them through the account of the project owner
+function isGitHubSetting(path) {
+  return path.startsWith('.github/')
 }
 
 async function getGitBlobMap(token, repoFullName, commit) {

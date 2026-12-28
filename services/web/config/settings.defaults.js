@@ -810,7 +810,7 @@ module.exports = {
 
     right_footer: [
       {
-        text: '<a href="https://github.com/ayaka-notes/ayakaleaf-pro">Fork on GitHub!</a>',
+        text: '<a href="https://github.com/Danylo-Krasii/ayakaleaf-pro">Source code</a>',
       },
     ],
 
@@ -1294,6 +1294,12 @@ module.exports = {
         '../modules/reference-picker/frontend/js/reference-index/advanced-reference-index.ts'
       ),
     ],
+    toolbarActions: [
+      Path.resolve(
+        __dirname,
+        '../modules/github-auto-sync/frontend/js/components/github-sync-button.tsx'
+      ),
+    ],
     railEntries: [
       Path.resolve(
         __dirname,
@@ -1325,6 +1331,7 @@ module.exports = {
     'git-bridge',
     'mcp-server',
     'github-sync',
+    'github-auto-sync',
     'gitlab-sync',
     'gitea-sync',
     'dropbox',
