@@ -50,7 +50,7 @@ body {
   .navbar-default {
     position: relative;
 
-    .navbar-header .navbar-logo {
+    .navbar-header .navbar-brand {
       @include media-breakpoint-up(md) {
         position: relative;
         top: calc(var(--spacing-05) * 2);

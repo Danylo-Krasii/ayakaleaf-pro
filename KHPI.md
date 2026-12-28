@@ -1,4 +1,4 @@
-# KhPI LaTeX
+# MMI LaTeX Editor
 
 This repository is a fork of [Ayakaleaf Pro](https://github.com/ayaka-notes/ayakaleaf-pro), which extends Overleaf Community Edition. The licence stays AGPL-3.0: a public server must offer its source, and the footer links to this repository.
 
@@ -13,7 +13,7 @@ This page lists what the fork changes, so that a new official version can be mer
 | A pull keeps the text that people type during the sync | `github-sync`: `PulledFileMerger.mjs`, `PulledTextOps.mjs`, `GitMerge.mjs` |
 | A failed pull does not repeat the push, a file deleted on GitHub does not block the sync, a comment makes no empty commit, `.github/` is never changed from the editor | `github-sync`: `GitMerge.mjs` |
 | No "updated externally" window after a pull from GitHub | `editor-manager-context.tsx` |
-| The department logo, the name "KhPI LaTeX", the footer link to this source, no "Digital Science" line | `services/web/public`, `services/web/frontend/js/shared` (`svgs`, `components/sidebar`), `services/web/config/settings.defaults.js`, `server-ce/config/settings.js`, `server-ce/Dockerfile` |
+| The department logo, the name "MMI LaTeX Editor", the footer link to this source, no "Digital Science" line | `services/web/public`, `services/web/frontend/js/shared` (`svgs`, `components/sidebar`), `services/web/config/settings.defaults.js`, `server-ce/config/settings.js`, `server-ce/Dockerfile` |
 | An error in a page of a module does not stop the site (`catchErrors`), a bad link to the login page gives an error page. The web server stops when its port is taken, so that it starts again | `services/web/config/settings.defaults.js`, `services/web/app.mjs`, `login-register`: `LoginRegisterRouter.mjs` |
 | A new email address needs a confirmation code. Without a mail server only an administrator changes it | `user-emails`: `UserEmailsRouter.mjs` |
 | No "Run" button for Python files, because the code ran with the rights of the reader's account. The build does not download its packages | `splitTestOverrides` in `services/web/config/settings.defaults.js`, `server-ce/genScript.js`, `.github/workflows/test_ops_image.yml` |
@@ -43,7 +43,7 @@ The sync uses the GitHub account of the project owner who linked the repository.
 |---|---|---|
 | `GITHUB_AUTO_SYNC_MINUTES` | 5 | time between two checks, 0 turns the automatic sync off |
 | `GITHUB_AUTO_SYNC_QUIET_MINUTES` | 10 | time without typing before a push |
-| `OVERLEAF_APP_NAME` | KhPI LaTeX | name of the site |
+| `OVERLEAF_APP_NAME` | MMI LaTeX Editor | name of the site |
 | `OVERLEAF_HEADER_IMAGE_URL` | department logo | logo in the page header |
 
 `GITHUB_SYNC_ENABLED=true` and its keys must be set as in the official documentation. `SANDBOXED_COMPILES=true` is necessary too: without it, a LaTeX project can read the secrets of the server, and the key of the stored GitHub tokens is one of them. The site does not start when the sync is on and the sandbox is off.

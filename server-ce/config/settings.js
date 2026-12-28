@@ -198,7 +198,7 @@ const settings = {
   maintenanceMessageHTML: process.env.OVERLEAF_MAINTENANCE_MESSAGE_HTML,
 
   // The name this is used to describe your Overleaf Community Edition Installation
-  appName: process.env.OVERLEAF_APP_NAME || 'KhPI LaTeX',
+  appName: process.env.OVERLEAF_APP_NAME || 'MMI LaTeX Editor',
 
   restrictInvitesToExistingAccounts:
     process.env.OVERLEAF_RESTRICT_INVITES_TO_EXISTING_ACCOUNTS === 'true',
@@ -207,7 +207,7 @@ const settings = {
     title:
       process.env.OVERLEAF_NAV_TITLE ||
       process.env.OVERLEAF_APP_NAME ||
-      'KhPI LaTeX',
+      'MMI LaTeX Editor',
   },
 
   // The email address which users will be directed to as the main point of

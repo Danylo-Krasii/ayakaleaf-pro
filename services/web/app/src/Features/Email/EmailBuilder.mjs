@@ -265,7 +265,7 @@ templates.confirmCode = NoCTAEmailTemplate({
     return ''
   },
   subject(opts) {
-    return `Confirm your email address on Overleaf (${opts.confirmCode})`
+    return `Confirm your email address on ${settings.appName} (${opts.confirmCode})`
   },
   title(opts) {
     return 'Confirm your email address'
@@ -273,7 +273,7 @@ templates.confirmCode = NoCTAEmailTemplate({
   message(opts, isPlainText) {
     const msg = opts.welcomeUser
       ? [
-          `Welcome to Overleaf! We're so glad you joined us.`,
+          `Welcome to ${settings.appName}! We're so glad you joined us.`,
           'Use this 6-digit confirmation code to finish your setup.',
         ]
       : ['Use this 6-digit code to confirm your email address.']
@@ -931,7 +931,7 @@ templates.userOnboardingEmail = NoCTAEmailTemplate({
 
 templates.securityAlert = NoCTAEmailTemplate({
   subject(opts) {
-    return `Overleaf security note: ${opts.action}`
+    return `${settings.appName} security note: ${opts.action}`
   },
   title(opts) {
     return opts.action.charAt(0).toUpperCase() + opts.action.slice(1)

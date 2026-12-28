@@ -1,8 +1,8 @@
 {
-  "name": "Overleaf",
+  "name": "MMI LaTeX Editor",
   "icons": [
     {
-      "src": "/overleaf-logo.svg",
+      "src": "/favicon.svg",
       "type": "image/svg+xml",
       "sizes": "any"
     }
