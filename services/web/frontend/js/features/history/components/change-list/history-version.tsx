@@ -30,6 +30,7 @@ type HistoryVersionProps = {
   update: LoadedUpdate
   currentUserId: string
   projectId: string
+  shownFolder: HistoryContextValue['shownFolder']
   selectable: boolean
   faded: boolean
   showDivider: boolean
@@ -48,6 +49,7 @@ function HistoryVersion({
   update,
   currentUserId,
   projectId,
+  shownFolder,
   selectable,
   faded,
   showDivider,
@@ -189,7 +191,7 @@ function HistoryVersion({
                 label={label}
               />
             ))}
-            <ChangeEntry update={update} />
+            <ChangeEntry update={update} shownFolder={shownFolder} />
             {update.meta.origin?.kind !== 'history-resync' ? (
               <>
                 <MetadataUsersList
@@ -207,7 +209,10 @@ function HistoryVersion({
   )
 }
 
-function ChangeEntry({ update }: { update: LoadedUpdate }) {
+function ChangeEntry({
+  update,
+  shownFolder,
+}: Pick<HistoryVersionProps, 'update' | 'shownFolder'>) {
   switch (update.meta.origin?.kind) {
     case 'file-restore':
       return <FileRestoreChange origin={update.meta.origin} />
@@ -217,7 +222,11 @@ function ChangeEntry({ update }: { update: LoadedUpdate }) {
       return <ProjectRestoreChange origin={update.meta.origin} />
     default:
       return (
-        <Changes pathnames={update.pathnames} projectOps={update.project_ops} />
+        <Changes
+          pathnames={update.pathnames}
+          projectOps={update.project_ops}
+          folder={shownFolder}
+        />
       )
   }
 }

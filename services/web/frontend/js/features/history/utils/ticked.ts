@@ -15,15 +15,23 @@ export function toggleTicked(
   )
   const ticked = isTicked(selection, range.fromV) ? others : [...others, range]
   const shown = ticked.length > 0 ? ticked : [range]
-
-  return {
+  const next: Selection = {
     updateRange: shown.reduce(updateRangeUnion),
     comparing: shown.length > 1,
     ticked: ticked.length > 0 ? ticked : undefined,
     files: [],
     previouslySelectedPathname: selection.previouslySelectedPathname,
   }
+
+  return showsSameChanges(selection, next)
+    ? { ...next, files: selection.files, selectedFile: selection.selectedFile }
+    : next
 }
+
+const showsSameChanges = (a: Selection, b: Selection) =>
+  a.updateRange?.fromV === b.updateRange?.fromV &&
+  a.updateRange?.toV === b.updateRange?.toV &&
+  onlyTickedParam(a) === onlyTickedParam(b)
 
 export function onlyTickedParam(selection: Selection) {
   const ranges: [Version, Version][] = []

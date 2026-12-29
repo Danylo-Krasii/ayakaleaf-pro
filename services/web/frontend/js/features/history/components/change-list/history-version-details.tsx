@@ -22,7 +22,7 @@ function HistoryVersionDetails({
   const handleSelect = (e: MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement
     if (
-      !target.closest('.dropdown, .history-version-tick') &&
+      !target.closest('.dropdown, .history-version-tick, .history-version-changes-toggle') &&
       e.currentTarget.contains(target)
     ) {
       setSelection(({ previouslySelectedPathname }) => ({

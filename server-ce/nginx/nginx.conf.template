@@ -45,6 +45,7 @@ http {
 	gzip on;
 	gzip_disable "msie6";
 	gzip_proxied any; # allow upstream server to compress.
+	gzip_types application/javascript text/javascript text/css image/svg+xml;
 
 	client_max_body_size ${MAX_UPLOAD_SIZE_NGINX};
 

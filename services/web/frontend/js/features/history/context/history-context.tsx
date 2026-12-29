@@ -28,6 +28,8 @@ import { Selection } from '../services/types/selection'
 import { useErrorBoundary } from 'react-error-boundary'
 import { getUpdateForVersion } from '../utils/history-details'
 import { onlyTickedParam } from '../utils/ticked'
+import { filesInFolder } from '../utils/paper-folder'
+import { useFileTreePathContext } from '@/features/file-tree/contexts/file-tree-path'
 import { getHueForUserId } from '@/shared/utils/colors'
 
 // Allow testing of infinite scrolling by providing query string parameters to
@@ -84,6 +86,14 @@ function useHistory() {
   const projectOwnerId = project?.owner?._id
   const userHasFullFeature = Boolean(features.versioning || user.isAdmin)
   const currentUserIsOwner = projectOwnerId === userId
+
+  const { dirname } = useFileTreePathContext()
+  const paperFolder = project?.rootDocId ? dirname(project.rootDocId) : null
+  const [showAllFiles, setShowAllFiles] = usePersistedState(
+    `history.userPrefs.showAllFiles.${projectId}`,
+    false
+  )
+  const shownFolder = showAllFiles ? null : paperFolder
 
   const [selection, setSelection] = useState<Selection>(selectionInitialState)
   const [diffMode, setDiffMode] = useState<DiffMode>('file')
@@ -261,7 +271,8 @@ function useHistory() {
     setLoadingFileDiffs(true)
 
     diffFiles(projectId, fromV, toV, only, abortController.signal)
-      .then(({ diff: files }) => {
+      .then(({ diff }) => {
+        const files = filesInFolder(diff, shownFolder)
         setSelection(previousSelection => {
           const selectedFile = autoSelectFile(
             files,
@@ -296,7 +307,7 @@ function useHistory() {
         abortController.abort()
       }
     }
-  }, [projectId, fromV, toV, only, updateForToV, showBoundary])
+  }, [projectId, fromV, toV, only, shownFolder, updateForToV, showBoundary])
 
   useEffect(() => {
     // Set update range if there isn't one and updates have loaded
@@ -329,6 +340,10 @@ function useHistory() {
       projectId,
       selection,
       setSelection,
+      paperFolder,
+      shownFolder,
+      showAllFiles,
+      setShowAllFiles,
       diffMode,
       setDiffMode,
       fetchNextBatchOfUpdates,
@@ -347,6 +362,10 @@ function useHistory() {
       projectId,
       selection,
       setSelection,
+      paperFolder,
+      shownFolder,
+      showAllFiles,
+      setShowAllFiles,
       diffMode,
       setDiffMode,
       fetchNextBatchOfUpdates,

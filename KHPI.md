@@ -29,6 +29,7 @@ This page lists what the fork changes, so that a new official version can be mer
 | The screens hide an accepted change after the server has saved it, not before | `TrackChangesController.mjs`, `TrackedChangeTools.mjs` |
 | An upload or an import with an old Cyrillic encoding (cp1251, cp866, KOI8-U) stops with a message that names the file. The same happens to a few other files that are not UTF-8. The history restores such a file unchanged | `FileSystemImportManager.mjs`, `ArchiveErrors.mjs`, `ProjectUploadController.mjs`, `error-message.tsx`, `RestoreManager.mjs`, `github-sync`, `locales_patches/added` |
 | No project chat, because the comments in the text do its work. `OVERLEAF_DISABLE_CHAT=false` brings it back | `disableChat` in `services/web/config/settings.defaults.js` |
+| The web server compresses the program files, so that the first visit loads about 1.6 MB and not 4.9 MB | `server-ce/nginx/nginx.conf.template` |
 | The colours of the department logo in place of the Overleaf green | see "Colours" |
 | Pages of the fork: this one, `INSTALL.md` and `README.md`. In a merge keep the `README.md` of the fork | `README.md`, `INSTALL.md`, `KHPI.md`, `doc/screenshot-mmi*.png` |
 
@@ -45,6 +46,7 @@ An invitation belongs to the person who has its link. So the notice in the proje
 ## History
 
 - **Ticks.** `only=3-5,8-9` in the requests to `project-history` names the ticked versions. The text is that of the last ticked version. Changes without a tick stay in it as normal text without a colour (`DiffGenerator.js`, `FileTreeDiffGenerator.js`).
+- **Folder of the paper.** The history shows only the files in the folder of the main LaTeX file, because an imported repository often holds code too. The tick box "Show all project files" above the file list shows the rest. A version lists five changed files, and a click opens the full list.
 - **Whole paper.** The browser loads the changed files one by one and joins them (`join-diffs.ts`).
 - **PDF.** `history-pdf-diff` compiles both versions, each in a compile folder of its own, so that the PDF of the editor stays as it is. The browser reads the words and the pictures of both files, matches them, and glues the pages into two columns. Red words on the left are removed, green words on the right are added. A changed picture gets a frame. A word or a picture that only moved to another page gets no mark. Numbers that LaTeX counts (citations, equations, figures) get only a line under them when the numbering shifts.
 

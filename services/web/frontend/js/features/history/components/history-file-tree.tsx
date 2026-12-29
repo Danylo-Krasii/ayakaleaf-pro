@@ -6,9 +6,13 @@ import {
   reducePathsToTree,
 } from '../utils/file-tree'
 import HistoryFileTreeFolderList from './file-tree/history-file-tree-folder-list'
+import OLFormCheckbox from '@/shared/components/ol/ol-form-checkbox'
+import { useTranslation } from 'react-i18next'
 
 export default function HistoryFileTree() {
-  const { selection } = useHistoryContext()
+  const { t } = useTranslation()
+  const { selection, paperFolder, showAllFiles, setShowAllFiles } =
+    useHistoryContext()
 
   const fileTree = useMemo(
     () => reduce(selection.files, reducePathsToTree, []),
@@ -26,10 +30,22 @@ export default function HistoryFileTree() {
   )
 
   return (
-    <HistoryFileTreeFolderList
-      folders={mappedFileTree.folders}
-      docs={mappedFileTree.docs ?? []}
-      rootClassName="history-file-tree-list"
-    />
+    <>
+      {paperFolder && (
+        <div className="history-file-tree-scope">
+          <OLFormCheckbox
+            id="history-show-all-files"
+            checked={showAllFiles}
+            onChange={() => setShowAllFiles(!showAllFiles)}
+            label={t('show_all_project_files')}
+          />
+        </div>
+      )}
+      <HistoryFileTreeFolderList
+        folders={mappedFileTree.folders}
+        docs={mappedFileTree.docs ?? []}
+        rootClassName="history-file-tree-list"
+      />
+    </>
   )
 }

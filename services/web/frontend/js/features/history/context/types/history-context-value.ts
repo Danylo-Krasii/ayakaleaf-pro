@@ -31,6 +31,10 @@ export type HistoryContextValue = {
   setSelection: React.Dispatch<
     React.SetStateAction<HistoryContextValue['selection']>
   >
+  paperFolder: Nullable<string>
+  shownFolder: Nullable<string>
+  showAllFiles: boolean
+  setShowAllFiles: React.Dispatch<React.SetStateAction<boolean>>
   diffMode: DiffMode
   setDiffMode: React.Dispatch<React.SetStateAction<DiffMode>>
   fetchNextBatchOfUpdates: () => (() => void) | void

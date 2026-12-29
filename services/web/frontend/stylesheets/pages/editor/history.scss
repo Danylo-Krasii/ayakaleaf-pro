@@ -305,9 +305,16 @@ history-root {
   }
 
   .history-version-changes {
+    max-height: 400px;
+    overflow-y: auto;
+
     > li {
       margin-bottom: var(--spacing-02);
     }
+  }
+
+  .history-version-changes-toggle .btn {
+    padding: 0;
   }
 
   .history-version-user-badge-color {
@@ -535,6 +542,13 @@ history-root {
   display: flex !important; // To work around jQuery layout's inline styles
   flex-direction: column;
   max-height: 100%;
+
+  .history-file-tree-scope {
+    flex-shrink: 0;
+    padding: var(--spacing-04) var(--spacing-05) 0;
+    font-size: var(--font-size-02);
+    color: var(--content-primary-themed);
+  }
 
   ul.history-file-tree-list {
     font-size: var(--font-size-02);

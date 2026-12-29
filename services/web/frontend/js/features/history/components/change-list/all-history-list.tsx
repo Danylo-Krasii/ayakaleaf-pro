@@ -18,6 +18,7 @@ function AllHistoryList() {
     currentUserIsOwner,
     selection,
     setSelection,
+    shownFolder,
   } = useHistoryContext()
   const {
     visibleUpdateCount,
@@ -125,6 +126,7 @@ function AllHistoryList() {
               currentUserId={currentUserId!}
               selectable={selectable}
               projectId={projectId}
+              shownFolder={shownFolder}
               setActiveDropdownItem={setActiveDropdownItem}
               closeDropdownForItem={closeDropdownForItem}
               dropdownOpen={activeDropdownItem.isOpened && dropdownActive}
