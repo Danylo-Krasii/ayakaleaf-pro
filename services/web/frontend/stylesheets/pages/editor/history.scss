@@ -251,6 +251,10 @@ history-root {
     outline: 3px solid var(--history-pdf-diff-color);
   }
 
+  .history-version-commit-message {
+    overflow-wrap: anywhere;
+  }
+
   .history-version-tick {
     float: left;
     margin-right: var(--spacing-04);

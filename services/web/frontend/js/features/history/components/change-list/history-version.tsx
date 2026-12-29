@@ -30,7 +30,7 @@ type HistoryVersionProps = {
   update: LoadedUpdate
   currentUserId: string
   projectId: string
-  shownFolder: HistoryContextValue['shownFolder']
+  shownFolders: HistoryContextValue['shownFolders']
   selectable: boolean
   faded: boolean
   showDivider: boolean
@@ -49,7 +49,7 @@ function HistoryVersion({
   update,
   currentUserId,
   projectId,
-  shownFolder,
+  shownFolders,
   selectable,
   faded,
   showDivider,
@@ -191,7 +191,12 @@ function HistoryVersion({
                 label={label}
               />
             ))}
-            <ChangeEntry update={update} shownFolder={shownFolder} />
+            {update.meta.origin?.kind === 'git-commit' ? (
+              <div className="history-version-commit-message">
+                {update.meta.origin.message}
+              </div>
+            ) : null}
+            <ChangeEntry update={update} shownFolders={shownFolders} />
             {update.meta.origin?.kind !== 'history-resync' ? (
               <>
                 <MetadataUsersList
@@ -211,8 +216,8 @@ function HistoryVersion({
 
 function ChangeEntry({
   update,
-  shownFolder,
-}: Pick<HistoryVersionProps, 'update' | 'shownFolder'>) {
+  shownFolders,
+}: Pick<HistoryVersionProps, 'update' | 'shownFolders'>) {
   switch (update.meta.origin?.kind) {
     case 'file-restore':
       return <FileRestoreChange origin={update.meta.origin} />
@@ -225,7 +230,7 @@ function ChangeEntry({
         <Changes
           pathnames={update.pathnames}
           projectOps={update.project_ops}
-          folder={shownFolder}
+          folders={shownFolders}
         />
       )
   }

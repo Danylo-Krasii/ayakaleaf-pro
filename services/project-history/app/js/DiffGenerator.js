@@ -23,7 +23,24 @@ export function buildDiff(initialContent, updates, onlyRanges) {
     }
   }
   diff = compressDiff(diff)
-  return diff
+  return _joinRestoredText(diff)
+}
+
+function _joinRestoredText(diff) {
+  const runs = []
+  for (const part of diff) {
+    const run = runs.at(-1)
+    if (run != null && run[0].u == null && part.u == null) {
+      run.push(part)
+    } else {
+      runs.push([part])
+    }
+  }
+  return runs.flatMap(run => {
+    const inserted = run.map(part => part.i ?? '').join('')
+    const deleted = run.map(part => part.d ?? '').join('')
+    return inserted !== '' && inserted === deleted ? [{ u: inserted }] : run
+  })
 }
 
 function _hideUpdate(diff, update) {

@@ -18,6 +18,8 @@ let RestoreOrigin
 let RestoreFileOrigin
 /** @type {typeof import('./restore_project_origin')} */
 let RestoreProjectOrigin
+/** @type {typeof import('./git_commit_origin')} */
+let GitCommitOrigin
 
 /**
  * The origin kind of a change the editor submitted over the `applyHistoryOt`
@@ -68,6 +70,9 @@ class Origin {
     }
     if (raw.kind === RestoreProjectOrigin.KIND && 'version' in raw) {
       return RestoreProjectOrigin.fromRaw(raw)
+    }
+    if (raw.kind === GitCommitOrigin.KIND && 'commit' in raw) {
+      return GitCommitOrigin.fromRaw(raw)
     }
     return new Origin(raw.kind, raw.historyClientId)
   }
@@ -133,3 +138,4 @@ module.exports.EDITOR_ORIGIN_KIND = EDITOR_ORIGIN_KIND
 RestoreOrigin = require('./restore_origin')
 RestoreFileOrigin = require('./restore_file_origin')
 RestoreProjectOrigin = require('./restore_project_origin')
+GitCommitOrigin = require('./git_commit_origin')

@@ -249,6 +249,13 @@ function getPushPermission(token, repoFullName) {
   }, 'getPushPrmission').then(repo => (repo.permissions?.push === true))
 }
 
+function getRepoSize(token, repoFullName) {
+  return fetchGitHubJson(`${GITHUB_API_BASE}/repos/${repoFullName}`, {
+    headers: buildHeaders(token),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  }, 'getRepoSize').then(repo => repo.size)
+}
+
 // repos
 function createRepo(token, { name, description, isPublic, org }) {
   const url = org ? `${GITHUB_API_BASE}/orgs/${org}/repos` : `${GITHUB_API_BASE}/user/repos`
@@ -490,6 +497,7 @@ export default {
   getUser,
   getUserAndOrgs,
   getPushPermission,
+  getRepoSize,
   createRepo,
   listUserRepos,
   uploadBlob,

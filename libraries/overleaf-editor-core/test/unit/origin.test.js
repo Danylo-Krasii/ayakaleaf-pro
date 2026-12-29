@@ -36,6 +36,18 @@ describe('Origin', function () {
     expect(parsed.getHistoryClientId()).to.equal(CLIENT_ID)
   })
 
+  it('round trips the author and the message of a commit', function () {
+    const raw = {
+      kind: 'git-commit',
+      commit: 'f5025235',
+      author: 'Olena K.',
+      message: 'New figure',
+    }
+    expect(schemas.rawOrigin.parse(raw)).to.deep.equal(raw)
+    expect(Origin.fromRaw(raw).toRaw()).to.deep.equal(raw)
+    expect(() => schemas.rawOrigin.parse({ kind: 'git-commit' })).to.throw()
+  })
+
   it('rejects a historyClientId that is not a non-empty string', function () {
     expect(() => new Origin(EDITOR_ORIGIN_KIND, '')).to.throw()
     expect(() => new Origin(EDITOR_ORIGIN_KIND, 42)).to.throw()

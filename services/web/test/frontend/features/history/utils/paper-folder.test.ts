@@ -1,34 +1,124 @@
 import { expect } from 'chai'
-import { filesInFolder } from '../../../../../frontend/js/features/history/utils/paper-folder'
+import {
+  filesInFolders,
+  followRenames,
+  listFolders,
+  updatesInFolders,
+} from '../../../../../frontend/js/features/history/utils/paper-folder'
 import { FileDiff } from '../../../../../frontend/js/features/history/services/types/file'
+import {
+  LoadedUpdate,
+  ProjectOp,
+} from '../../../../../frontend/js/features/history/services/types/update'
+import { Folder } from '../../../../../types/folder'
 
-const files: FileDiff[] = [
-  { pathname: 'uv.lock', editable: true, operation: 'added' },
-  { pathname: 'paper/latex-old/main.tex', editable: true },
-  { pathname: 'paper/latex/main.tex', operation: 'edited' },
-  {
-    pathname: 'notes.tex',
-    newPathname: 'paper/latex/notes.tex',
-    editable: true,
-    operation: 'renamed',
-  },
-]
-const names = (folder: string | null) =>
-  filesInFolder(files, folder).map(({ pathname }) => pathname)
+const folder = (name: string, ...folders: Folder[]): Folder => ({
+  _id: name,
+  name,
+  docs: [],
+  fileRefs: [],
+  folders,
+})
 
-describe('files in the folder of the paper', function () {
-  it('keeps the files of the folder and the files that moved into it', function () {
-    expect(names('paper/latex')).to.deep.equal([
-      'paper/latex/main.tex',
-      'notes.tex',
+const update = (
+  day: number,
+  pathnames: string[],
+  ops: Omit<ProjectOp, 'atV'>[] = [],
+  labels: string[] = []
+) => {
+  const time = Date.UTC(2026, 11, day, 12)
+  return {
+    fromV: day,
+    toV: day + 1,
+    meta: { users: [], start_ts: time, end_ts: time },
+    labels,
+    pathnames,
+    project_ops: ops.map(op => ({ ...op, atV: day })),
+  } as unknown as LoadedUpdate
+}
+
+const rename = (pathname: string, newPathname: string) => ({
+  rename: { pathname, newPathname },
+})
+
+describe('folder of the history', function () {
+  it('lists all folders of the project', function () {
+    const root = folder(
+      'rootFolder',
+      folder('src'),
+      folder('paper', folder('latex', folder('figures')))
+    )
+    expect(listFolders(root)).to.deep.equal([
+      'paper',
+      'paper/latex',
+      'paper/latex/figures',
+      'src',
     ])
   })
 
-  it('keeps all files without a folder', function () {
-    expect(names(null)).to.have.length(4)
+  describe('files', function () {
+    const files: FileDiff[] = [
+      { pathname: 'uv.lock', editable: true, operation: 'added' },
+      { pathname: 'paper/latex-old/main.tex', editable: true },
+      { pathname: 'paper/latex/main.tex', operation: 'edited' },
+      {
+        pathname: 'notes.tex',
+        newPathname: 'paper/latex/notes.tex',
+        editable: true,
+        operation: 'renamed',
+      },
+    ]
+    const names = (...folders: string[]) =>
+      filesInFolders(files, folders).map(({ pathname }) => pathname)
+
+    it('keeps the files of the folder and the files that moved into it', function () {
+      expect(names('paper/latex')).to.deep.equal([
+        'paper/latex/main.tex',
+        'notes.tex',
+      ])
+    })
+
+    it('keeps all files for the whole project', function () {
+      expect(names('')).to.have.length(4)
+    })
+
+    it('keeps all files of a version that had no such folder', function () {
+      expect(names('thesis')).to.have.length(4)
+    })
   })
 
-  it('keeps all files of a version that had no such folder', function () {
-    expect(names('thesis')).to.have.length(4)
+  it('follows the folder through its old names', function () {
+    const updates = [
+      update(4, [], [rename('paper/draft/a.tex', 'paper/latex/a.tex')]),
+      update(3, ['src/main.py'], [rename('src/a.py', 'src/b.py')]),
+      update(2, [], [rename('text/figures/b.png', 'paper/draft/figures/b.png')]),
+      update(1, [], [rename('main.tex', 'text/main.tex')]),
+    ]
+    expect(followRenames('paper/latex', updates.slice(0, 3))).to.deep.equal([
+      'paper/latex',
+      'paper/draft',
+      'text',
+    ])
+    expect(followRenames('paper/latex', updates)).to.include('')
+    expect(followRenames('src', updates)).to.deep.equal(['src'])
+  })
+
+  it('keeps the versions of the folder and marks the first one of a day', function () {
+    const updates = [
+      update(3, ['src/main.py']),
+      update(3, ['paper/main.tex']),
+      update(3, [], [{ add: { pathname: 'paper/new.tex' } }]),
+      update(2, ['src/main.py'], [], ['a label']),
+      update(1, ['src/main.py']),
+    ]
+    const shown = updatesInFolders(updates, ['paper'])
+    expect(shown.map(({ fromV, meta }) => [fromV, meta.first_in_day])).to.deep.equal(
+      [
+        [3, true],
+        [3, undefined],
+        [2, true],
+      ]
+    )
+    expect(updatesInFolders(updates, [''])).to.have.length(5)
   })
 })

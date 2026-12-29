@@ -34,8 +34,16 @@ export type PdfComparison = {
   left: number
   width: number
   height: number
+  hasOldPaper: boolean
 }
 
+const NO_PAPER: PdfContent = {
+  pages: [],
+  bands: [],
+  tokens: [],
+  left: Infinity,
+  right: -Infinity,
+}
 const MAX_WORD_GAP = 8
 const FLOAT_WEIGHT = 0.1
 const CHANGED_LEVEL = 64
@@ -58,7 +66,11 @@ async function fetchPdf(
     `/project/${projectId}/history-pdf/${side}?${query}`,
     { signal }
   )
-  if (response.status === 422) throw new NoPdfError(side)
+  if (response.status === 422) {
+    const { status } = await response.json()
+    if (side === 'before' && status === 'no-main-file') return null
+    throw new NoPdfError(side)
+  }
   if (!response.ok) throw new Error(`HTTP status ${response.status}`)
   return new Uint8Array(await response.arrayBuffer())
 }
@@ -166,6 +178,10 @@ export async function comparePdfs(
 
   const contents: PdfContent[] = []
   for (const data of files) {
+    if (!data) {
+      contents.push(NO_PAPER)
+      continue
+    }
     const doc = await loadPdfDocumentFromUrl('', { data, worker }).promise
     contents.push(await readPdf(doc, signal))
   }
@@ -207,6 +223,7 @@ export async function comparePdfs(
   const oldNumbers = new Set(renumbered.map(pair => pair[0]))
   const newNumbers = new Set(renumbered.map(pair => pair[1]))
   const left = Math.min(before.left, after.left)
+  const hasOldPaper = files[0] !== null
   return {
     before: toStrip(
       before,
@@ -217,11 +234,12 @@ export async function comparePdfs(
     after: toStrip(
       after,
       rightY,
-      added.filter(j => !newNumbers.has(j)),
+      hasOldPaper ? added.filter(j => !newNumbers.has(j)) : [],
       newNumbers
     ),
     left,
     width: Math.max(before.right, after.right) - left,
     height,
+    hasOldPaper,
   }
 }

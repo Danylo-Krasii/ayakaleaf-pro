@@ -254,7 +254,12 @@ const historyClientId = z.uuid().optional()
 // payload claiming one of them has to match that shape rather than falling through
 // to the catch-all, where it would validate as a kind and nothing else and then be
 // read back as a change that has lost what the kind promised.
-const namedOriginKinds = ['restore', 'file-restore', 'project-restore']
+const namedOriginKinds = [
+  'restore',
+  'file-restore',
+  'project-restore',
+  'git-commit',
+]
 
 // The fields every origin has, which is also what an origin with nothing but a kind
 // serialises to -- Origin's own raw form, and the union's catch-all below.
@@ -287,6 +292,14 @@ const rawRestoreProjectOrigin = z.strictObject({
   historyClientId,
 })
 
+const rawGitCommitOrigin = z.strictObject({
+  kind: z.literal('git-commit'),
+  commit: z.string(),
+  author: z.string(),
+  message: z.string(),
+  historyClientId,
+})
+
 // The named kinds discriminate on `kind`, so a payload claiming one of them is
 // checked against that shape alone and the error says which field it got wrong. The
 // catch-all cannot join them -- its kind is any string, which zod rejects as a
@@ -297,6 +310,7 @@ const rawOrigin = z.union([
     rawRestoreOrigin,
     rawRestoreFileOrigin,
     rawRestoreProjectOrigin,
+    rawGitCommitOrigin,
   ]),
   rawBaseOrigin,
 ])
@@ -381,6 +395,7 @@ module.exports = {
   rawRestoreOrigin,
   rawRestoreFileOrigin,
   rawRestoreProjectOrigin,
+  rawGitCommitOrigin,
   rawOrigin,
   rawAddFileOperation,
   rawMoveFileOperation,

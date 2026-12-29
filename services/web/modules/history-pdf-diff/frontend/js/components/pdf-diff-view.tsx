@@ -119,6 +119,9 @@ export default function PdfDiffView({
     )
   }
 
+  const sides = comparison.hasOldPaper
+    ? (['before', 'after'] as const)
+    : (['after'] as const)
   const scale = columnWidth / comparison.width
   const goToChange = (direction: 1 | -1) => {
     const scroller = scrollerRef.current!
@@ -133,31 +136,37 @@ export default function PdfDiffView({
   return (
     <div className="history-pdf-diff">
       <div className="history-pdf-diff-header">
-        <strong>{t('old_version')}</strong>
-        <span title={t('underlined_numbers_only_renumbered')}>
-          {t('n_changed_places', { count: changes.length })}{' '}
-          <OLButton
-            size="sm"
-            variant="secondary"
-            disabled={!changes.length}
-            onClick={() => goToChange(-1)}
-          >
-            {t('previous_change')}
-          </OLButton>{' '}
-          <OLButton
-            size="sm"
-            variant="secondary"
-            disabled={!changes.length}
-            onClick={() => goToChange(1)}
-          >
-            {t('next_change')}
-          </OLButton>
-        </span>
-        <strong>{t('new_version')}</strong>
+        {comparison.hasOldPaper ? (
+          <>
+            <strong>{t('old_version')}</strong>
+            <span title={t('underlined_numbers_only_renumbered')}>
+              {t('n_changed_places', { count: changes.length })}{' '}
+              <OLButton
+                size="sm"
+                variant="secondary"
+                disabled={!changes.length}
+                onClick={() => goToChange(-1)}
+              >
+                {t('previous_change')}
+              </OLButton>{' '}
+              <OLButton
+                size="sm"
+                variant="secondary"
+                disabled={!changes.length}
+                onClick={() => goToChange(1)}
+              >
+                {t('next_change')}
+              </OLButton>
+            </span>
+            <strong>{t('new_version')}</strong>
+          </>
+        ) : (
+          <span>{t('old_version_has_no_paper')}</span>
+        )}
       </div>
       <div className="history-pdf-diff-scroller" ref={scrollerRef}>
         {columnWidth > 0 &&
-          (['before', 'after'] as const).map(side => (
+          sides.map(side => (
             <PdfStrip
               key={side}
               side={side}

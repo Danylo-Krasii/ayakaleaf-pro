@@ -120,17 +120,17 @@ export function autoSelectFile(
   }
 
   for (const opType of orderedOpTypes) {
-    const fileWithMatchingOpType = filesWithOps.find(
-      file => file.operation === opType && file.editable
-    )
-
-    if (fileWithMatchingOpType) {
-      const fileToSelect = files.find(
-        file => fileFinalPathname(file) === fileWithMatchingOpType.pathname
+    const changedFiles = filesWithOps
+      .filter(file => file.operation === opType && file.editable)
+      .map(({ pathname }) =>
+        files.find(file => fileFinalPathname(file) === pathname)
       )
-      if (fileToSelect) {
-        return fileToSelect
-      }
+      .filter(file => file !== undefined)
+    const fileToSelect =
+      changedFiles.find(file => /\.tex$/.test(fileFinalPathname(file))) ??
+      changedFiles[0]
+    if (fileToSelect) {
+      return fileToSelect
     }
   }
 

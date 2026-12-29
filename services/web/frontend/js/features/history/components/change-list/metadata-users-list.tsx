@@ -13,6 +13,7 @@ function MetadataUsersList({
   currentUserId,
 }: MetadataUsersListProps) {
   const { t } = useTranslation()
+  const author = origin?.kind === 'git-commit' ? origin.author : undefined
 
   return (
     <ol
@@ -28,12 +29,12 @@ function MetadataUsersList({
         <li>
           <span
             className="history-version-user-badge-color"
-            style={{ backgroundColor: getBackgroundColorForUserId() }}
+            style={{ backgroundColor: getBackgroundColorForUserId(author) }}
           />
           {origin?.kind === 'history-resync' ||
           origin?.kind === 'history-migration'
             ? t('overleaf_history_system')
-            : t('anonymous')}
+            : (author ?? t('anonymous'))}
         </li>
       )}
     </ol>

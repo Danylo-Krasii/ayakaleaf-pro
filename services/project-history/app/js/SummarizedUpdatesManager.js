@@ -267,6 +267,9 @@ function _shouldMergeUpdate(update, summarizedUpdate, labels) {
       ) {
         return false
       }
+      if (update.meta.origin.commit !== summarizedUpdate.meta.origin.commit) {
+        return false
+      }
     } else {
       return false
     }

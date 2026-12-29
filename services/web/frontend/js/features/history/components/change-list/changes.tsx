@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getProjectOpDoc } from '../../utils/history-details'
-import { isInFolder } from '../../utils/paper-folder'
+import { getChangedPaths, isInFolders } from '../../utils/paper-folder'
 import { LoadedUpdate } from '../../services/types/update'
 import OLButton from '@/shared/components/ol/ol-button'
 
@@ -10,10 +10,10 @@ const MAX_COLLAPSED_CHANGES = 5
 type ChangesProps = {
   pathnames: LoadedUpdate['pathnames']
   projectOps: LoadedUpdate['project_ops']
-  folder: string | null
+  folders: string[]
 }
 
-function Changes({ pathnames, projectOps, folder }: ChangesProps) {
+function Changes({ pathnames, projectOps, folders }: ChangesProps) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
 
@@ -29,16 +29,11 @@ function Changes({ pathnames, projectOps, folder }: ChangesProps) {
         (op.add && t('file_action_created')) ||
         (op.remove && t('file_action_deleted')),
       doc: getProjectOpDoc(op),
-      paths: [
-        op.rename?.pathname,
-        op.rename?.newPathname,
-        op.add?.pathname,
-        op.remove?.pathname,
-      ].filter(path => path !== undefined),
+      paths: getChangedPaths(op),
     })),
   ]
   const collapsed = changes
-    .filter(({ paths }) => paths.some(path => isInFolder(path, folder)))
+    .filter(({ paths }) => paths.some(path => isInFolders(path, folders)))
     .slice(0, MAX_COLLAPSED_CHANGES)
 
   return (

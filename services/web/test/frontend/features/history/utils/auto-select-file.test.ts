@@ -352,6 +352,28 @@ describe('autoSelectFile', function () {
       expect(pathname).to.equal('newfile1.tex')
     })
 
+    it('prefers a LaTeX file of the shown folder', function () {
+      const files: FileDiff[] = [
+        { pathname: 'paper/build.sh', editable: true, operation: 'added' },
+        { pathname: 'paper/text.tex', editable: true, operation: 'added' },
+      ]
+      const update = {
+        fromV: 0,
+        toV: 1,
+        meta: { users: historyUsers, start_ts: 1, end_ts: 1 },
+        labels: [],
+        pathnames: [],
+        project_ops: [
+          { add: { pathname: 'src/notes.tex' }, atV: 0 },
+          { add: { pathname: 'paper/build.sh' }, atV: 0 },
+          { add: { pathname: 'paper/text.tex' }, atV: 0 },
+        ],
+      }
+      expect(
+        autoSelectFile(files, 1, comparing, update, null).pathname
+      ).to.equal('paper/text.tex')
+    })
+
     it('return the last non-`removed` operation with the highest `atV` value', function () {
       const files: FileDiff[] = [
         {

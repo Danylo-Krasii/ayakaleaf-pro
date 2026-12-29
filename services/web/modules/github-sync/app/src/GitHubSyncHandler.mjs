@@ -16,6 +16,7 @@ import SyncStateManager from './SyncStateManager.mjs'
 import HistoryManager from './HistoryManager.mjs'
 import TokenManager from './TokenManager.mjs'
 import { isGitHubSetting } from './GitMerge.mjs'
+import { addEarlierCommits } from './EarlierCommits.mjs'
 import {
   GitNotLinkedError,
   InvalidTokenError,
@@ -169,6 +170,20 @@ async function importRepo(userId, projectName, repoFullName, defaultBranchName) 
     )
   } finally {
     await fs.promises.rm(fsPath, { force: true }).catch(() => {})
+  }
+
+  try {
+    await addEarlierCommits(project_id.toString(), {
+      token,
+      repoFullName,
+      branch: defaultBranchName,
+      head: defaultBranchHead,
+    })
+  } catch (err) {
+    logger.error(
+      { err, projectId: project_id.toString(), repoFullName },
+      'Failed to add the earlier commits to the history'
+    )
   }
 
   try {

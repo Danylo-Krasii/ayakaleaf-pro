@@ -655,6 +655,27 @@ describe('SummarizedUpdatesManager', function () {
         )
       })
 
+      describe('updates of two commits', function () {
+        const first = { kind: 'git-commit', commit: 'a' }
+        const second = { kind: 'git-commit', commit: 'b' }
+        setupChunks([
+          [
+            makeUpdate({ startTs: 0, v: 1, origin: first }),
+            makeUpdate({ startTs: 10, v: 2, origin: second }),
+          ],
+        ])
+        expectSummaries('should keep the commits apart', {}, [
+          makeSummary({
+            startTs: 10,
+            endTs: 20,
+            fromV: 2,
+            toV: 3,
+            origin: second,
+          }),
+          makeSummary({ startTs: 0, endTs: 10, fromV: 1, toV: 2, origin: first }),
+        ])
+      })
+
       describe('empty updates', function () {
         setupChunks([
           [

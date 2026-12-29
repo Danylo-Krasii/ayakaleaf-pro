@@ -59,6 +59,8 @@ export type RawRestoreProjectOrigin = z.infer<
   typeof schemas.rawRestoreProjectOrigin
 >
 
+export type RawGitCommitOrigin = z.infer<typeof schemas.rawGitCommitOrigin>
+
 export type RawOrigin = z.infer<typeof schemas.rawOrigin>
 
 export type RawChange = z.infer<typeof schemas.rawChange>

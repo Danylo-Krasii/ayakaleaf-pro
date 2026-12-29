@@ -29,7 +29,10 @@ export function highlightsFromDiffResponse(
         throw new Error('No meta found')
       }
       const user = meta.users?.[0]
-      const name = displayNameForUser(user)
+      const author =
+        meta.origin?.kind === 'git-commit' ? meta.origin.author : undefined
+      const name = author ?? displayNameForUser(user)
+      const hue = getHueForUserId(author ?? user?.id)
       const date = moment(meta.end_ts).format('Do MMM YYYY, h:mm a')
       if (isInsertion) {
         highlights.push({
@@ -37,7 +40,7 @@ export function highlightsFromDiffResponse(
           // There doesn't seem to be a convenient way to make this translatable
           label: t('added_by_on', { name, date }),
           range,
-          hue: getHueForUserId(user?.id),
+          hue,
         })
       } else if (isDeletion) {
         highlights.push({
@@ -45,7 +48,7 @@ export function highlightsFromDiffResponse(
           // There doesn't seem to be a convenient way to make this translatable
           label: t('deleted_by_on', { name, date }),
           range,
-          hue: getHueForUserId(user?.id),
+          hue,
         })
       }
     }

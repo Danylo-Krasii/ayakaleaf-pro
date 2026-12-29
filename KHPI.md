@@ -18,6 +18,7 @@ This page lists what the fork changes, so that a new official version can be mer
 | A new email address needs a confirmation code. Without a mail server only an administrator changes it | `user-emails`: `UserEmailsRouter.mjs` |
 | One address gets at most three activation emails in an hour | `login-register`: `RegisterController.mjs` |
 | A third level of access, "Admin", next to view and write: an admin of a project invites people and changes their access. A pending invitation has a button that copies its link, so the invitation needs no mail server | see "Access to a project" |
+| An import from GitHub brings the earlier commits into the history of the project, with their dates, authors and messages | see "History", `github-sync`: `EarlierCommits.mjs` |
 | Tick boxes in the history: the ticked changes are shown together, as if they were one change | see "History" |
 | The changes of the whole paper in one text, and in the PDF side by side | see "History", `services/web/modules/history-pdf-diff` |
 | No "Run" button for Python files, because the code ran with the rights of the reader's account. The build does not download its packages | `splitTestOverrides` in `services/web/config/settings.defaults.js`, `server-ce/genScript.js`, `.github/workflows/test_ops_image.yml` |
@@ -45,10 +46,11 @@ An invitation belongs to the person who has its link. So the notice in the proje
 
 ## History
 
-- **Ticks.** `only=3-5,8-9` in the requests to `project-history` names the ticked versions. The text is that of the last ticked version. Changes without a tick stay in it as normal text without a colour (`DiffGenerator.js`, `FileTreeDiffGenerator.js`).
-- **Folder of the paper.** The history shows only the files in the folder of the main LaTeX file, because an imported repository often holds code too. The tick box "Show all project files" above the file list shows the rest. A version lists five changed files, and a click opens the full list.
+- **Ticks.** `only=3-5,8-9` in the requests to `project-history` names the ticked versions. The text is that of the last ticked version. Changes without a tick stay in it as normal text without a colour (`DiffGenerator.js`, `FileTreeDiffGenerator.js`). Text that is deleted and then added again in the same place gets no colour.
+- **Folder of the paper.** The history shows only the files and the versions of one folder, because an imported repository often holds code too. At first this is the folder of the main LaTeX file. Each person chooses another folder, or all project files, in the list "Show changes in" above the files, and the browser remembers the choice. The history follows a folder that had another name in an older version (`paper-folder.ts`). A version lists five changed files, and a click opens the full list.
+- **Earlier commits.** An import makes the project from the last commit, then builds a second history from the commits of the default branch, one version for each commit. A merged branch is one version. The project gets the second history only when it is complete, so an error leaves the normal import as it is. The author and the message stand in the origin of the version (`git_commit_origin.js`). The history takes at most the last 500 commits, and a repository above 1 GB keeps the short history. A project that was imported before this change keeps its short history too.
 - **Whole paper.** The browser loads the changed files one by one and joins them (`join-diffs.ts`).
-- **PDF.** `history-pdf-diff` compiles both versions, each in a compile folder of its own, so that the PDF of the editor stays as it is. The browser reads the words and the pictures of both files, matches them, and glues the pages into two columns. Red words on the left are removed, green words on the right are added. A changed picture gets a frame. A word or a picture that only moved to another page gets no mark. Numbers that LaTeX counts (citations, equations, figures) get only a line under them when the numbering shifts.
+- **PDF.** When the old version has no LaTeX file, only the new PDF is shown. `history-pdf-diff` compiles both versions, each in a compile folder of its own, so that the PDF of the editor stays as it is. The browser reads the words and the pictures of both files, matches them, and glues the pages into two columns. Red words on the left are removed, green words on the right are added. A changed picture gets a frame. A word or a picture that only moved to another page gets no mark. Numbers that LaTeX counts (citations, equations, figures) get only a line under them when the numbering shifts.
 
 A drawing made with LaTeX commands (TikZ) is not a picture for the comparison: only its words are compared.
 
@@ -75,7 +77,7 @@ The sync uses the GitHub account of the project owner who linked the repository.
 1. Merge `ayaka-notes/ayakaleaf-pro` into a branch of this repository.
 2. Solve the conflicts. They can only be in the files of the first table.
 3. Run `develop/bin/sync`, which completes `yarn.lock`, and commit the file. The builds stop when it is not complete.
-4. Run the unit tests of the modules `github-sync`, `github-auto-sync`, `history-pdf-diff`, `login-register` and `user-emails` and of `Collaborators` and `Authorization`, the frontend tests of `github-auto-sync`, `history-pdf-diff` and `history/utils`, and the tests of `services/clsi` and `services/project-history`.
+4. Run the tests of `libraries/overleaf-editor-core`, the unit tests of the modules `github-sync`, `github-auto-sync`, `history-pdf-diff`, `login-register` and `user-emails` and of `Collaborators` and `Authorization`, the frontend tests of `github-auto-sync`, `history-pdf-diff` and `history/utils`, and the tests of `services/clsi` and `services/project-history`.
 5. Start the new image on a test server with a linked test repository, and run the browser check. It makes two test commits.
 
 ```sh

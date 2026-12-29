@@ -118,6 +118,58 @@ describe('DiffGenerator', function () {
     })
   })
 
+  describe('buildDiff with text that is deleted and added again', function () {
+    beforeEach(function () {
+      const update = (v, users, op) => ({
+        v,
+        op,
+        meta: { users, start_ts: v, end_ts: v },
+      })
+      const a = [this.user_id]
+      const b = [this.user_id_2]
+      this.added = update(1, a, [{ p: 2, i: 'very ' }])
+      this.deleted = update(2, a, [{ p: 2, d: 'very ' }])
+      this.restored = update(3, b, [
+        { p: 2, i: 've' },
+        { p: 4, i: 'ry ' },
+      ])
+      this.changed = update(3, b, [{ p: 2, i: 'fairly ' }])
+      this.parts = (content, updates, onlyRanges) =>
+        this.DiffGenerator.buildDiff(content, updates, onlyRanges).map(
+          ({ meta, ...part }) => part
+        )
+    })
+
+    it('shows no change when the text is the same again', function () {
+      expect(
+        this.parts('a very good word', [this.deleted, this.restored])
+      ).to.deep.equal([{ u: 'a ' }, { u: 'very ' }, { u: 'good word' }])
+    })
+
+    it('shows both texts when the new text is different', function () {
+      expect(
+        this.parts('a very good word', [this.deleted, this.changed])
+      ).to.deep.equal([
+        { u: 'a ' },
+        { i: 'fairly ' },
+        { d: 'very ' },
+        { u: 'good word' },
+      ])
+    })
+
+    it('shows text that was not there before the first change', function () {
+      const all = [this.added, this.deleted, this.restored]
+      const once = [{ u: 'a ' }, { i: 'very ' }, { u: 'good word' }]
+      expect(this.parts('a good word', all)).to.deep.equal(once)
+      expect(
+        this.parts('a good word', all, [
+          [1, 2],
+          [3, 4],
+        ])
+      ).to.deep.equal(once)
+    })
+  })
+
   describe('compressDiff', function () {
     describe('with adjacent inserts with the same user id', function () {
       it('should create one update with combined meta data and min/max timestamps', function () {

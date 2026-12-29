@@ -30,6 +30,12 @@ export interface Meta {
         version: number
       }
     | {
+        kind: 'git-commit'
+        commit: string
+        author: string
+        message: string
+      }
+    | {
         kind: 'project-restore'
         timestamp: number
         version: number

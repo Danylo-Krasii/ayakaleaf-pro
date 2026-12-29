@@ -28,8 +28,14 @@ import { Selection } from '../services/types/selection'
 import { useErrorBoundary } from 'react-error-boundary'
 import { getUpdateForVersion } from '../utils/history-details'
 import { onlyTickedParam } from '../utils/ticked'
-import { filesInFolder } from '../utils/paper-folder'
+import {
+  filesInFolders,
+  followRenames,
+  listFolders,
+  updatesInFolders,
+} from '../utils/paper-folder'
 import { useFileTreePathContext } from '@/features/file-tree/contexts/file-tree-path'
+import { useFileTreeData } from '@/shared/context/file-tree-data-context'
 import { getHueForUserId } from '@/shared/utils/colors'
 
 // Allow testing of infinite scrolling by providing query string parameters to
@@ -88,12 +94,19 @@ function useHistory() {
   const currentUserIsOwner = projectOwnerId === userId
 
   const { dirname } = useFileTreePathContext()
-  const paperFolder = project?.rootDocId ? dirname(project.rootDocId) : null
-  const [showAllFiles, setShowAllFiles] = usePersistedState(
-    `history.userPrefs.showAllFiles.${projectId}`,
-    false
+  const { fileTreeData } = useFileTreeData()
+  const folders = useMemo(
+    () => (fileTreeData ? listFolders(fileTreeData) : []),
+    [fileTreeData]
   )
-  const shownFolder = showAllFiles ? null : paperFolder
+  const [chosenFolder, setChosenFolder] = usePersistedState<string | null>(
+    `history.userPrefs.folder.${projectId}`,
+    null
+  )
+  const folder =
+    chosenFolder != null && ['', ...folders].includes(chosenFolder)
+      ? chosenFolder
+      : ((project?.rootDocId && dirname(project.rootDocId)) ?? '')
 
   const [selection, setSelection] = useState<Selection>(selectionInitialState)
   const [diffMode, setDiffMode] = useState<DiffMode>('file')
@@ -101,6 +114,8 @@ function useHistory() {
   const [updatesInfo, setUpdatesInfo] = useState<
     HistoryContextValue['updatesInfo']
   >(updatesInfoInitialState)
+  const folderNames = followRenames(folder, updatesInfo.updates).join('\n')
+  const shownFolders = useMemo(() => folderNames.split('\n'), [folderNames])
   const [labels, setLabels] = useState<HistoryContextValue['labels']>(null)
   const [labelsOnly, setLabelsOnly] = usePersistedState(
     `history.userPrefs.showOnlyLabels.${projectId}`,
@@ -250,9 +265,17 @@ function useHistory() {
     setSelection(selectionInitialState)
   }, [])
 
+  const setFolder = useCallback(
+    (folder: string) => {
+      setChosenFolder(folder)
+      resetSelection()
+    },
+    [setChosenFolder, resetSelection]
+  )
+
   const { updateRange } = selection
   const { fromV, toV } = updateRange || {}
-  const { updates } = updatesInfo
+  const { updates, atEnd } = updatesInfo
 
   const only = onlyTickedParam(selection)
 
@@ -272,7 +295,7 @@ function useHistory() {
 
     diffFiles(projectId, fromV, toV, only, abortController.signal)
       .then(({ diff }) => {
-        const files = filesInFolder(diff, shownFolder)
+        const files = filesInFolders(diff, shownFolders)
         setSelection(previousSelection => {
           const selectedFile = autoSelectFile(
             files,
@@ -307,24 +330,28 @@ function useHistory() {
         abortController.abort()
       }
     }
-  }, [projectId, fromV, toV, only, shownFolder, updateForToV, showBoundary])
+  }, [projectId, fromV, toV, only, shownFolders, updateForToV, showBoundary])
 
   useEffect(() => {
     // Set update range if there isn't one and updates have loaded
     if (updates.length && !updateRange) {
+      const first =
+        updatesInFolders(updates, shownFolders)[0] ??
+        (atEnd || labelsOnly ? updates[0] : undefined)
+      if (!first) return
       setSelection(prevSelection => ({
         ...prevSelection,
         updateRange: {
-          fromV: updates[0].fromV,
-          toV: updates[0].toV,
-          fromVTimestamp: updates[0].meta.end_ts,
-          toVTimestamp: updates[0].meta.end_ts,
+          fromV: first.fromV,
+          toV: first.toV,
+          fromVTimestamp: first.meta.end_ts,
+          toVTimestamp: first.meta.end_ts,
         },
         comparing: false,
         files: [],
       }))
     }
-  }, [updateRange, updates])
+  }, [updateRange, updates, atEnd, labelsOnly, shownFolders])
 
   const value = useMemo<HistoryContextValue>(
     () => ({
@@ -340,10 +367,10 @@ function useHistory() {
       projectId,
       selection,
       setSelection,
-      paperFolder,
-      shownFolder,
-      showAllFiles,
-      setShowAllFiles,
+      folders,
+      folder,
+      setFolder,
+      shownFolders,
       diffMode,
       setDiffMode,
       fetchNextBatchOfUpdates,
@@ -362,10 +389,10 @@ function useHistory() {
       projectId,
       selection,
       setSelection,
-      paperFolder,
-      shownFolder,
-      showAllFiles,
-      setShowAllFiles,
+      folders,
+      folder,
+      setFolder,
+      shownFolders,
       diffMode,
       setDiffMode,
       fetchNextBatchOfUpdates,

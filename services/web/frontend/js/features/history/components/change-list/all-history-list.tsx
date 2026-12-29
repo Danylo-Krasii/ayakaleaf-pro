@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import HistoryVersion from './history-version'
 import LoadingSpinner from '../../../../shared/components/loading-spinner'
 import { OwnerPaywallPrompt } from './owner-paywall-prompt'
 import { NonOwnerPaywallPrompt } from './non-owner-paywall-prompt'
 import { isVersionSelected } from '../../utils/history-details'
 import { isTicked } from '../../utils/ticked'
+import { updatesInFolders } from '../../utils/paper-folder'
 import { useUserContext } from '../../../../shared/context/user-context'
 import useDropdownActiveItem from '../../hooks/use-dropdown-active-item'
 import { useHistoryContext } from '../../context/history-context'
@@ -18,7 +19,7 @@ function AllHistoryList() {
     currentUserIsOwner,
     selection,
     setSelection,
-    shownFolder,
+    shownFolders,
   } = useHistoryContext()
   const {
     visibleUpdateCount,
@@ -36,8 +37,16 @@ function AllHistoryList() {
     updatesLoadingState === 'ready' && updatesInfo.freeHistoryLimitHit
   const showOwnerPaywall = showPaywall && currentUserIsOwner
   const showNonOwnerPaywall = showPaywall && !currentUserIsOwner
-  const visibleUpdates =
-    visibleUpdateCount === null ? updates : updates.slice(0, visibleUpdateCount)
+  const visibleUpdates = useMemo(
+    () =>
+      updatesInFolders(
+        visibleUpdateCount === null
+          ? updates
+          : updates.slice(0, visibleUpdateCount),
+        shownFolders
+      ),
+    [updates, visibleUpdateCount, shownFolders]
+  )
 
   // Create an intersection observer that watches for any part of an element
   // positioned at the bottom of the list to be visible
@@ -126,7 +135,7 @@ function AllHistoryList() {
               currentUserId={currentUserId!}
               selectable={selectable}
               projectId={projectId}
-              shownFolder={shownFolder}
+              shownFolders={shownFolders}
               setActiveDropdownItem={setActiveDropdownItem}
               closeDropdownForItem={closeDropdownForItem}
               dropdownOpen={activeDropdownItem.isOpened && dropdownActive}
