@@ -22,14 +22,14 @@ function InvitedPeople({
   invites,
 }: InvitedPeopleProps) {
   const { t } = useTranslation()
-  const { isProjectOwner } = useEditorContext()
+  const { canShareProject } = useEditorContext()
 
   return (
     <>
       <h3 className="h4 fw-normal mt-3 mb-2 pt-1">{t('invited_people')}</h3>
       <OwnerInfo />
       {sortedMembers.map(member =>
-        isProjectOwner ? (
+        canShareProject ? (
           <EditMember
             key={member._id}
             member={member}
@@ -51,7 +51,7 @@ function InvitedPeople({
         <Invite
           key={invite._id}
           invite={invite}
-          isProjectOwner={isProjectOwner}
+          canShareProject={canShareProject}
         />
       ))}
     </>

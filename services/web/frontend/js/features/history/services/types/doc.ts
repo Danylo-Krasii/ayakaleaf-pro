@@ -1,3 +1,4 @@
+import { FileOperation } from './file-operation'
 import { Meta } from './shared'
 
 export interface DocDiffChunk {
@@ -27,10 +28,17 @@ export interface Highlight {
   type: HighlightType
 }
 
+export interface FileHeader {
+  pathname: string
+  operation?: FileOperation
+  from: number
+}
+
 export type Diff = {
   binary: boolean
   docDiff?: {
     doc: string
     highlights: Highlight[]
+    fileHeaders?: FileHeader[]
   }
 }

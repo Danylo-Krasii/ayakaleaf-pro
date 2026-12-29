@@ -151,6 +151,7 @@ const setCollaboratorInfoSchema = z.object({
   }),
   body: z.strictObject({
     privilegeLevel: z.enum([
+      'admin',
       PrivilegeLevels.READ_ONLY,
       PrivilegeLevels.READ_AND_WRITE,
       PrivilegeLevels.REVIEW,
@@ -167,6 +168,7 @@ const setCollaboratorInfoFallbackSchema = z.object({
   }),
   body: z.object({
     privilegeLevel: z.enum([
+      'admin',
       PrivilegeLevels.READ_ONLY,
       PrivilegeLevels.READ_AND_WRITE,
       PrivilegeLevels.REVIEW,
@@ -181,7 +183,10 @@ async function setCollaboratorInfo(req, res, next) {
     })
     const projectId = params.Project_id
     const userId = params.user_id
-    const { privilegeLevel } = body
+    const projectAdmin = body.privilegeLevel === 'admin'
+    const privilegeLevel = projectAdmin
+      ? PrivilegeLevels.READ_AND_WRITE
+      : body.privilegeLevel
 
     const allowed =
       await LimitationsManager.promises.canChangeCollaboratorPrivilegeLevel(
@@ -206,7 +211,7 @@ async function setCollaboratorInfo(req, res, next) {
       projectId,
       userId,
       privilegeLevel,
-      {},
+      { projectAdmin },
       auditInfo
     )
     EditorRealTimeController.emitToRoom(

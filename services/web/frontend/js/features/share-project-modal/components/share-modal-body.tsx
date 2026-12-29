@@ -32,12 +32,12 @@ export default function ShareModalBody({
 }: ShareModalBodyProps) {
   const { project, features } = useProjectContext()
   const { members, invites } = project || {}
-  const { isProjectOwner } = useEditorContext()
+  const { isProjectOwner, canShareProject } = useEditorContext()
   const isSharingUpdatesEnabled = useFeatureFlag('sharing-updates')
 
   // whether the project has not reached the collaborator limit
   const canAddCollaborators = useMemo(() => {
-    if (!isProjectOwner || !features) {
+    if (!canShareProject || !features) {
       return false
     }
 
@@ -55,7 +55,7 @@ export default function ShareModalBody({
         editorInvites <
       (features.collaborators ?? 1)
     )
-  }, [members, invites, features, isProjectOwner])
+  }, [members, invites, features, canShareProject])
 
   // determine if some but not all pending editors' permissions have been resolved,
   // for moving between warning and info notification states etc.
@@ -117,7 +117,7 @@ export default function ShareModalBody({
 
   return (
     <>
-      {isProjectOwner ? (
+      {canShareProject ? (
         <SendInvites
           canAddCollaborators={canAddCollaborators}
           hasExceededCollaboratorLimit={hasExceededCollaboratorLimit}
@@ -155,7 +155,7 @@ export default function ShareModalBody({
           <OwnerInfo />
 
           {sortedMembers.map(member =>
-            isProjectOwner ? (
+            canShareProject ? (
               <EditMember
                 key={member._id}
                 member={member}
@@ -177,7 +177,7 @@ export default function ShareModalBody({
             <Invite
               key={invite._id}
               invite={invite}
-              isProjectOwner={isProjectOwner}
+              canShareProject={canShareProject}
             />
           ))}
         </>

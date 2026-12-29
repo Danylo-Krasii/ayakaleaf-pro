@@ -387,6 +387,12 @@ export function flushOld(req, res, next) {
   })
 }
 
+const onlyRangesSchema = z
+  .string()
+  .regex(/^\d+-\d+(,\d+-\d+)*$/)
+  .transform(only => only.split(',').map(range => range.split('-').map(Number)))
+  .optional()
+
 const getDiffSchema = z.object({
   params: z.strictObject({
     project_id: historyIdSchema,
@@ -395,6 +401,7 @@ const getDiffSchema = z.object({
     pathname: zz.filepath(),
     from: z.coerce.number().int(),
     to: z.coerce.number().int(),
+    only: onlyRangesSchema,
   }),
 })
 
@@ -408,6 +415,7 @@ const getDiffFallbackSchema = z.object({
     pathname: z.string(),
     from: z.coerce.number().int(),
     to: z.coerce.number().int(),
+    only: onlyRangesSchema,
   }),
 })
 
@@ -415,11 +423,11 @@ export function getDiff(req, res, next) {
   const { query, params } = parseReq(req, getDiffSchema, {
     fallbackSchema: getDiffFallbackSchema,
   })
-  const { pathname, from, to } = query
+  const { pathname, from, to, only } = query
   const projectId = params.project_id
 
   logger.debug({ projectId, pathname, from, to }, 'getting diff')
-  DiffManager.getDiff(projectId, pathname, from, to, (error, diff) => {
+  DiffManager.getDiff(projectId, pathname, from, to, only, (error, diff) => {
     if (error != null) {
       return next(OError.tag(error))
     }
@@ -434,6 +442,7 @@ const getFileTreeDiffSchema = z.object({
   query: z.strictObject({
     from: z.coerce.number().int(),
     to: z.coerce.number().int(),
+    only: onlyRangesSchema,
   }),
 })
 
@@ -446,6 +455,7 @@ const getFileTreeDiffFallbackSchema = z.object({
   query: z.object({
     from: z.coerce.number().int(),
     to: z.coerce.number().int(),
+    only: onlyRangesSchema,
   }),
 })
 
@@ -453,10 +463,10 @@ export function getFileTreeDiff(req, res, next) {
   const { query, params } = parseReq(req, getFileTreeDiffSchema, {
     fallbackSchema: getFileTreeDiffFallbackSchema,
   })
-  const { from, to } = query
+  const { from, to, only } = query
   const projectId = params.project_id
 
-  DiffManager.getFileTreeDiff(projectId, from, to, (error, diff) => {
+  DiffManager.getFileTreeDiff(projectId, from, to, only, (error, diff) => {
     if (error != null) {
       return next(OError.tag(error))
     }

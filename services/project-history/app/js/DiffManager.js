@@ -18,7 +18,14 @@ let MAX_CHUNK_REQUESTS = 10
  */
 export const _mocks = {}
 
-export function getDiff(projectId, pathname, fromVersion, toVersion, callback) {
+export function getDiff(
+  projectId,
+  pathname,
+  fromVersion,
+  toVersion,
+  onlyRanges,
+  callback
+) {
   UpdatesProcessor.processUpdatesForProject(projectId, error => {
     if (error) {
       return callback(OError.tag(error))
@@ -38,7 +45,7 @@ export function getDiff(projectId, pathname, fromVersion, toVersion, callback) {
           diff = { binary: true }
         } else {
           try {
-            diff = DiffGenerator.buildDiff(initialContent, updates)
+            diff = DiffGenerator.buildDiff(initialContent, updates, onlyRanges)
           } catch (err) {
             return callback(
               OError.tag(err, 'failed to build diff', {
@@ -56,7 +63,13 @@ export function getDiff(projectId, pathname, fromVersion, toVersion, callback) {
   })
 }
 
-export function getFileTreeDiff(projectId, fromVersion, toVersion, callback) {
+export function getFileTreeDiff(
+  projectId,
+  fromVersion,
+  toVersion,
+  onlyRanges,
+  callback
+) {
   UpdatesProcessor.processUpdatesForProject(projectId, error => {
     if (error) {
       return callback(OError.tag(error))
@@ -71,7 +84,12 @@ export function getFileTreeDiff(projectId, fromVersion, toVersion, callback) {
           return callback(OError.tag(error))
         }
         try {
-          diff = FileTreeDiffGenerator.buildDiff(chunk, fromVersion, toVersion)
+          diff = FileTreeDiffGenerator.buildDiff(
+            chunk,
+            fromVersion,
+            toVersion,
+            onlyRanges
+          )
         } catch (error1) {
           error = error1
           if (error instanceof Errors.InconsistentChunkError) {

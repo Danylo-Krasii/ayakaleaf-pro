@@ -16,6 +16,8 @@ function hashInviteToken(token) {
 
 function privilegeLevelToRole(privilegeLevel) {
   switch (privilegeLevel) {
+    case 'admin':
+      return 'Admin'
     case 'readOnly':
       return 'Viewer'
     case 'readAndWrite':

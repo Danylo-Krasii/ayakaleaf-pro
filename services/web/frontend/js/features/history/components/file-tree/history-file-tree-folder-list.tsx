@@ -21,10 +21,11 @@ function HistoryFileTreeFolderList({
   rootClassName,
   children,
 }: HistoryFileTreeFolderListProps) {
-  const { selection, setSelection } = useHistoryContext()
+  const { selection, setSelection, setDiffMode } = useHistoryContext()
 
   const handleEvent = useCallback(
     (file: FileDiff) => {
+      setDiffMode('file')
       setSelection(prevSelection => {
         if (file.pathname !== prevSelection.selectedFile?.pathname) {
           return {
@@ -37,7 +38,7 @@ function HistoryFileTreeFolderList({
         return prevSelection
       })
     },
-    [setSelection]
+    [setSelection, setDiffMode]
   )
 
   const handleClick = useCallback(

@@ -1,4 +1,4 @@
-import MemberPrivileges from './member-privileges'
+import MemberPrivileges, { memberRole } from './member-privileges'
 import OLRow from '@/shared/components/ol/ol-row'
 import OLCol from '@/shared/components/ol/ol-col'
 import ShareProjectModalRow from '@/features/share-project-modal/components/share-project-modal-row'
@@ -17,7 +17,7 @@ export default function ViewMember({ member }: { member: ProjectMember }) {
       </div>
       <div className="h5 m-0 px-4 fw-semibold">
         <div className="form-control-plaintext border-0">
-          <MemberPrivileges privileges={member.privileges} />
+          <MemberPrivileges privileges={memberRole(member)} />
         </div>
       </div>
     </ShareProjectModalRow>
@@ -30,7 +30,7 @@ export default function ViewMember({ member }: { member: ProjectMember }) {
         </div>
       </OLCol>
       <OLCol xs={4} className="text-end">
-        <MemberPrivileges privileges={member.privileges} />
+        <MemberPrivileges privileges={memberRole(member)} />
       </OLCol>
     </OLRow>
   )

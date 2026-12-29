@@ -1,6 +1,7 @@
 import Core from 'overleaf-editor-core'
 import { buildFileTreeDiff } from 'overleaf-editor-core/lib/file_tree_diff.js'
 import * as Errors from './Errors.js'
+import { isInRanges } from './DiffGenerator.js'
 
 /**
  * @import { FileTreeDiffEntry } from 'overleaf-editor-core/lib/file_tree_diff'
@@ -25,9 +26,12 @@ import * as Errors from './Errors.js'
  * @param {object} rawChunk chunk covering fromVersion to toVersion
  * @param {number} fromVersion
  * @param {number} toVersion
+ * @param {[number, number][]} [onlyRanges] version ranges whose changes are
+ *        reported. The files that no such change touched come back as unchanged
+ *        files of toVersion.
  * @return {FileTreeDiffFile[]} one entry per file
  */
-export function buildDiff(rawChunk, fromVersion, toVersion) {
+export function buildDiff(rawChunk, fromVersion, toVersion, onlyRanges) {
   const chunk = Core.Chunk.fromRaw(rawChunk.chunk)
   const chunkStartVersion = chunk.getStartVersion()
   const changes = chunk.getChanges()
@@ -37,28 +41,57 @@ export function buildDiff(rawChunk, fromVersion, toVersion) {
   const initialSnapshot = chunk.getSnapshot()
   initialSnapshot.applyAll(changes.slice(0, fromVersion - chunkStartVersion))
 
-  const { entries } = buildFileTreeDiff(
-    changes.slice(
-      fromVersion - chunkStartVersion,
-      toVersion - chunkStartVersion
-    ),
-    {
-      initialPathnames: initialSnapshot.getFilePathnames(),
-      onMoveCollision: (entry, operation) => {
-        throw new Errors.InconsistentChunkError(
-          'trying to move to file that already exists',
-          {
-            pathname: operation.getPathname(),
-            newPathname: operation.getNewPathname(),
-          }
-        )
-      },
-    }
+  const diffChanges = changes.slice(
+    fromVersion - chunkStartVersion,
+    toVersion - chunkStartVersion
   )
+  const { entries } = buildFileTreeDiff(diffChanges, {
+    initialPathnames: initialSnapshot.getFilePathnames(),
+    onMoveCollision: (entry, operation) => {
+      throw new Errors.InconsistentChunkError(
+        'trying to move to file that already exists',
+        {
+          pathname: operation.getPathname(),
+          newPathname: operation.getNewPathname(),
+        }
+      )
+    },
+  })
 
-  return Array.from(entries.values(), entry =>
-    _buildDiffEntry(entry, initialSnapshot, fromVersion)
-  )
+  if (onlyRanges == null) {
+    return Array.from(entries.values(), entry =>
+      _buildDiffEntry(entry, initialSnapshot, fromVersion)
+    )
+  }
+
+  const touched = _touchedPathnames(diffChanges, fromVersion, onlyRanges)
+  return Array.from(entries).flatMap(([pathname, entry]) => {
+    const diffEntry = _buildDiffEntry(entry, initialSnapshot, fromVersion)
+    if (touched.has(pathname)) return diffEntry
+    if (diffEntry.operation === 'removed') return []
+    return { pathname, editable: diffEntry.editable ?? true }
+  })
+}
+
+/**
+ * The pathnames at toVersion of the files that the changes in the ranges
+ * touched.
+ */
+function _touchedPathnames(changes, fromVersion, onlyRanges) {
+  const touched = new Set()
+  for (const [index, change] of changes.entries()) {
+    const isShown = isInRanges(fromVersion + index, onlyRanges)
+    for (const operation of change.getOperations()) {
+      const pathname = operation.getPathname?.()
+      if (isShown && pathname) touched.add(pathname)
+      const newPathname = operation.getNewPathname?.()
+      if (newPathname && touched.has(pathname)) {
+        touched.delete(pathname)
+        touched.add(newPathname)
+      }
+    }
+  }
+  return touched
 }
 
 /**

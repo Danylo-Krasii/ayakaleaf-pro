@@ -1332,6 +1332,7 @@ module.exports = {
     'mcp-server',
     'github-sync',
     'github-auto-sync',
+    'history-pdf-diff',
     'gitlab-sync',
     'gitea-sync',
     'dropbox',

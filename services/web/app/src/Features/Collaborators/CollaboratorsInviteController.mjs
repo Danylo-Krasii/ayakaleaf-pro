@@ -102,6 +102,7 @@ const inviteToProjectSchema = z.object({
   body: z.strictObject({
     email: z.string(),
     privileges: z.enum([
+      'admin',
       PrivilegeLevels.READ_ONLY,
       PrivilegeLevels.READ_AND_WRITE,
       PrivilegeLevels.REVIEW,
@@ -117,6 +118,7 @@ const inviteToProjectFallbackSchema = z.object({
   body: z.object({
     email: z.string(),
     privileges: z.enum([
+      'admin',
       PrivilegeLevels.READ_ONLY,
       PrivilegeLevels.READ_AND_WRITE,
       PrivilegeLevels.REVIEW,
@@ -130,6 +132,8 @@ async function inviteToProject(req, res) {
   })
   const projectId = params.Project_id
   let { email, privileges } = body
+  const projectAdmin = privileges === 'admin'
+  if (projectAdmin) privileges = PrivilegeLevels.READ_AND_WRITE
   const sendingUser = SessionManager.getSessionUser(req.session)
   const sendingUserId = sendingUser._id
   req.logger.addFields({ email, sendingUserId })
@@ -192,7 +196,8 @@ async function inviteToProject(req, res) {
     projectId,
     sendingUser,
     email,
-    privileges
+    privileges,
+    projectAdmin
   )
 
   ProjectAuditLogHandler.addEntryInBackground(
@@ -202,7 +207,9 @@ async function inviteToProject(req, res) {
     req.ip,
     {
       inviteId: invite._id,
-      role: CollaboratorsInviteHelper.privilegeLevelToRole(invite.privileges),
+      role: CollaboratorsInviteHelper.privilegeLevelToRole(
+        projectAdmin ? 'admin' : invite.privileges
+      ),
     }
   )
 
@@ -305,6 +312,16 @@ async function generateNewInvite(req, res) {
   } else {
     res.sendStatus(404)
   }
+}
+
+async function getInviteLink(req, res) {
+  const { params } = parseReq(req, revokeInviteSchema)
+  const link = await CollaboratorsInviteHandler.promises.getInviteLink(
+    params.Project_id,
+    params.invite_id
+  )
+  if (!link) return res.sendStatus(404)
+  res.json({ link })
 }
 
 const _renderInvalidPage = function (res, projectId, sharingUpdates) {
@@ -848,6 +865,7 @@ const CollaboratorsInviteController = {
   getAllInvites: expressify(getAllInvites),
   inviteToProject: expressify(inviteToProject),
   revokeInvite: expressify(revokeInvite),
+  getInviteLink: expressify(getInviteLink),
   generateNewInvite: expressify(generateNewInvite),
   viewInvite: expressify(viewInvite),
   acceptInvite: expressify(acceptInvite),

@@ -4,6 +4,7 @@ import LoadingSpinner from '../../../../shared/components/loading-spinner'
 import { OwnerPaywallPrompt } from './owner-paywall-prompt'
 import { NonOwnerPaywallPrompt } from './non-owner-paywall-prompt'
 import { isVersionSelected } from '../../utils/history-details'
+import { isTicked } from '../../utils/ticked'
 import { useUserContext } from '../../../../shared/context/user-context'
 import useDropdownActiveItem from '../../hooks/use-dropdown-active-item'
 import { useHistoryContext } from '../../context/history-context'
@@ -108,6 +109,7 @@ function AllHistoryList() {
           const selectable =
             !faded &&
             (selection.comparing ||
+              Boolean(selection.ticked) ||
               selectionState === 'aboveSelected' ||
               selectionState === 'belowSelected')
 
@@ -119,6 +121,7 @@ function AllHistoryList() {
               showDivider={showDivider}
               setSelection={setSelection}
               selectionState={selectionState}
+              ticked={isTicked(selection, update.fromV)}
               currentUserId={currentUserId!}
               selectable={selectable}
               projectId={projectId}

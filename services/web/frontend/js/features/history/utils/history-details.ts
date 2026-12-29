@@ -1,6 +1,7 @@
 import { User } from '../services/types/shared'
 import { LoadedUpdate, ProjectOp, Version } from '../services/types/update'
 import { Selection } from '../services/types/selection'
+import { isTicked } from './ticked'
 
 export const formatUserName = (user: User) => {
   let name = [user.first_name, user.last_name]
@@ -53,6 +54,10 @@ export function isVersionSelected(
   selection: Selection,
   ...args: [Version] | [Version, Version]
 ): ItemSelectionState {
+  if (selection.ticked) {
+    return isTicked(selection, args[0]) ? 'selected' : null
+  }
+
   if (selection.updateRange) {
     let [fromV, toV] = args
     toV = toV ?? fromV

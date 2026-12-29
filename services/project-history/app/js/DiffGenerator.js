@@ -10,13 +10,27 @@ export class ConsistencyError extends OError {}
  */
 export const _mocks = {}
 
-export function buildDiff(initialContent, updates) {
+export function isInRanges(version, ranges) {
+  return ranges.some(([from, to]) => from <= version && version < to)
+}
+
+export function buildDiff(initialContent, updates, onlyRanges) {
   let diff = [{ u: initialContent }]
   for (const update of updates) {
     diff = applyUpdateToDiff(diff, update)
+    if (onlyRanges && !isInRanges(update.v, onlyRanges)) {
+      diff = _hideUpdate(diff, update)
+    }
   }
   diff = compressDiff(diff)
   return diff
+}
+
+function _hideUpdate(diff, update) {
+  return diff.flatMap(part => {
+    if (part.meta == null || part.meta !== update.meta) return part
+    return part.i != null ? { u: part.i } : []
+  })
 }
 
 _mocks.compressDiff = diff => {

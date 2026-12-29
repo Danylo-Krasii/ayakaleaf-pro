@@ -28,6 +28,7 @@ const { ObjectId } = mongodb
  * @property {Source} source
  * @property {boolean} [pendingEditor]
  * @property {boolean} [pendingReviewer]
+ * @property {boolean} [projectAdmin]
  */
 
 /**
@@ -36,6 +37,7 @@ const { ObjectId } = mongodb
  * @property {{_id: ObjectId, email: string, features: any, first_name: string, last_name: string, signUpDate: Date}} user
  * @property {boolean} [pendingEditor]
  * @property {boolean} [pendingReviewer]
+ * @property {boolean} [projectAdmin]
  */
 
 /**
@@ -51,6 +53,7 @@ class ProjectAccess {
   static PROJECTION = {
     owner_ref: 1,
     collaberator_refs: 1,
+    projectAdmin_refs: 1,
     readOnly_refs: 1,
     tokenAccessReadOnly_refs: 1,
     tokenAccessReadAndWrite_refs: 1,
@@ -77,7 +80,7 @@ class ProjectAccess {
   #accessRequests
 
   /**
-   * @param {{ owner_ref: ObjectId; collaberator_refs: ObjectId[]; readOnly_refs: ObjectId[]; tokenAccessReadAndWrite_refs: ObjectId[]; tokenAccessReadOnly_refs: ObjectId[]; publicAccesLevel: PublicAccessLevel; pendingEditor_refs: ObjectId[]; reviewer_refs: ObjectId[]; pendingReviewer_refs: ObjectId[]; editAccessRequests?: AccessRequest[]; }} project
+   * @param {{ owner_ref: ObjectId; collaberator_refs: ObjectId[]; projectAdmin_refs?: ObjectId[]; readOnly_refs: ObjectId[]; tokenAccessReadAndWrite_refs: ObjectId[]; tokenAccessReadOnly_refs: ObjectId[]; publicAccesLevel: PublicAccessLevel; pendingEditor_refs: ObjectId[]; reviewer_refs: ObjectId[]; pendingReviewer_refs: ObjectId[]; editAccessRequests?: AccessRequest[]; }} project
    */
   constructor(project) {
     this.#members = _getMemberIdsWithPrivilegeLevelsFromFields(
@@ -91,6 +94,15 @@ class ProjectAccess {
       project.reviewer_refs,
       project.pendingReviewer_refs
     )
+    for (const member of this.#members) {
+      if (
+        member.source === Sources.INVITE &&
+        member.privilegeLevel === PrivilegeLevels.READ_AND_WRITE &&
+        project.projectAdmin_refs?.some(id => id.toString() === member.id)
+      ) {
+        member.projectAdmin = true
+      }
+    }
     this.#stats = {
       reviewers: (project.reviewer_refs || []).length,
       namedEditors: (project.collaberator_refs || []).length,
@@ -317,6 +329,17 @@ class ProjectAccess {
   isOwner(userId) {
     if (!userId) return false
     return this.#ownerId.toString() === userId.toString()
+  }
+
+  /**
+   * @param {string | ObjectId} userId
+   * @return {boolean}
+   */
+  isProjectAdmin(userId) {
+    if (!userId) return false
+    return this.#members.some(
+      member => member.projectAdmin && member.id === userId.toString()
+    )
   }
 
   /**
@@ -809,6 +832,7 @@ async function _loadMembers(members) {
       } else if (member.pendingReviewer) {
         record.pendingReviewer = true
       }
+      if (member.projectAdmin) record.projectAdmin = true
       return record
     })
     .filter(r => r != null)

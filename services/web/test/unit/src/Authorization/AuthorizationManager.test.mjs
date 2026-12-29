@@ -657,6 +657,18 @@ describe('AuthorizationManager', function () {
 
   testPermission('canUserAdminProject', { siteAdmin: true, owner: true })
 
+  it('lets a project admin share the project, not administer it', async function (ctx) {
+    ctx.CollaboratorsGetter.promises.getProjectAccess.resolves({
+      publicAccessLevel: () => PublicAccessLevels.PRIVATE,
+      privilegeLevelForUser: () => PrivilegeLevels.READ_AND_WRITE,
+      isProjectAdmin: userId => userId === ctx.user._id,
+    })
+    const { canUserShareProject, canUserAdminProject } =
+      ctx.AuthorizationManager.promises
+    expect(await canUserShareProject(ctx.user._id, ctx.project._id)).to.be.true
+    expect(await canUserAdminProject(ctx.user._id, ctx.project._id)).to.be.false
+  })
+
   describe('isUserSiteAdmin', function () {
     describe('when user is admin', function () {
       beforeEach(function (ctx) {

@@ -3,6 +3,8 @@ import { LoadedUpdate } from '../../services/types/update'
 import { LoadedLabel } from '../../services/types/label'
 import { Selection } from '../../services/types/selection'
 
+export type DiffMode = 'file' | 'project' | 'pdf'
+
 type UpdatesLoadingState = 'loadingInitial' | 'loadingUpdates' | 'ready'
 
 export type HistoryContextValue = {
@@ -29,6 +31,8 @@ export type HistoryContextValue = {
   setSelection: React.Dispatch<
     React.SetStateAction<HistoryContextValue['selection']>
   >
+  diffMode: DiffMode
+  setDiffMode: React.Dispatch<React.SetStateAction<DiffMode>>
   fetchNextBatchOfUpdates: () => (() => void) | void
   resetSelection: () => void
 }

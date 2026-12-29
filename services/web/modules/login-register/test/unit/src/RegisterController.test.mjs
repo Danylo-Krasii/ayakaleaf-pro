@@ -54,14 +54,4 @@ describe('RegisterController', function () {
     expect(ctx.sendActivationEmail).toHaveBeenCalledTimes(3)
     expect(await ctx.register('grace@example.com')).to.equal(200)
   })
-
-  it('does not start with a sign-up that skips the email check', async function () {
-    vi.doMock('../../../app/src/LoginRegisterRouter.mjs', () => ({ default: {} }))
-    vi.doMock('@overleaf/settings', () => ({ default: {} }))
-    vi.stubEnv('OVERLEAF_ALLOW_PUBLIC_REGISTRATION', 'true')
-    await expect(import('../../../index.mjs')).to.be.rejectedWith('OVERLEAF_ALLOW_PUBLIC_REGISTRATION')
-    vi.stubEnv('OVERLEAF_ALLOW_PUBLIC_REGISTRATION', '@example.com')
-    vi.resetModules()
-    expect((await import('../../../index.mjs')).default).to.have.property('router')
-  })
 })

@@ -65,6 +65,59 @@ describe('DiffGenerator', function () {
     })
   })
 
+  describe('buildDiff with only some of the changes', function () {
+    beforeEach(function () {
+      const meta = end => ({ users: [this.user_id], start_ts: end, end_ts: end })
+      this.updates = [
+        { v: 5, meta: meta(1), op: [{ p: 0, i: 'A new ' }] },
+        { v: 6, meta: meta(2), op: [{ p: 6, d: 'old ' }] },
+        { v: 7, meta: meta(3), op: [{ p: 0, d: 'A ' }, { p: 9, i: '!' }] },
+        { v: 8, meta: meta(4), op: [{ p: 10, i: '?' }] },
+      ]
+      this.parts = onlyRanges =>
+        this.DiffGenerator.buildDiff('old text.', this.updates, onlyRanges).map(
+          ({ meta, ...part }) => part
+        )
+    })
+
+    it('shows every change without ranges', function () {
+      expect(this.parts()).to.deep.equal([
+        { i: 'new ' },
+        { d: 'old ' },
+        { u: 'text.' },
+        { i: '!?' },
+      ])
+    })
+
+    it('takes the other changes as text that was always there', function () {
+      expect(this.parts([[5, 6]])).to.deep.equal([
+        { i: 'new ' },
+        { u: 'text.' },
+        { u: '!' },
+        { u: '?' },
+      ])
+      expect(
+        this.parts([
+          [6, 7],
+          [8, 9],
+        ])
+      ).to.deep.equal([
+        { u: 'new ' },
+        { d: 'old ' },
+        { u: 'text.' },
+        { u: '!' },
+        { i: '?' },
+      ])
+      expect(this.parts([[7, 8]])).to.deep.equal([
+        { d: 'A ' },
+        { u: 'new ' },
+        { u: 'text.' },
+        { i: '!' },
+        { u: '?' },
+      ])
+    })
+  })
+
   describe('compressDiff', function () {
     describe('with adjacent inserts with the same user id', function () {
       it('should create one update with combined meta data and min/max timestamps', function () {

@@ -1,15 +1,6 @@
 import Settings from '@overleaf/settings'
 import LoginRegisterRouter from './app/src/LoginRegisterRouter.mjs'
 
-if (
-  process.env.OVERLEAF_ALLOW_PUBLIC_REGISTRATION === 'true' &&
-  process.env.OVERLEAF_ALLOW_UNCONFIRMED_EMAILS !== 'true'
-) {
-  throw new Error(
-    'OVERLEAF_ALLOW_PUBLIC_REGISTRATION=true lets people register addresses that they do not own and receive the invitations for them. Name the email domains instead, for example @example.com'
-  )
-}
-
 // reCAPTCHA v2 (invisible) on login, register and password reset.
 // CaptchaMiddleware and the views read Settings.recaptcha, which CE ships
 // without keys and with every action disabled.

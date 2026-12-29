@@ -21,7 +21,10 @@ function HistoryVersionDetails({
 }: HistoryVersionDetailsProps) {
   const handleSelect = (e: MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement
-    if (!target.closest('.dropdown') && e.currentTarget.contains(target)) {
+    if (
+      !target.closest('.dropdown, .history-version-tick') &&
+      e.currentTarget.contains(target)
+    ) {
       setSelection(({ previouslySelectedPathname }) => ({
         updateRange,
         comparing: false,

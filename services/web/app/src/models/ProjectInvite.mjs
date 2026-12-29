@@ -23,6 +23,7 @@ export const ProjectInviteSchema = new Schema(
       type: Schema.Types.Union,
       of: [String, Boolean],
     },
+    projectAdmin: Boolean,
     createdAt: { type: Date, default: Date.now },
     expires: {
       type: Date,

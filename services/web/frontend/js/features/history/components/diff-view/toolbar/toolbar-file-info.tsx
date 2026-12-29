@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { useHistoryContext } from '../../../context/history-context'
 import type { HistoryContextValue } from '../../../context/types/history-context-value'
 import type { Diff } from '../../../services/types/doc'
 import type { Nullable } from '../../../../../../../types/utils'
@@ -13,6 +14,7 @@ export default function ToolbarFileInfo({
   selection,
 }: ToolbarFileInfoProps) {
   const { t } = useTranslation()
+  const { diffMode } = useHistoryContext()
 
   return (
     <div className="history-react-toolbar-file-info">
@@ -20,7 +22,9 @@ export default function ToolbarFileInfo({
         count: diff?.docDiff?.highlights?.length ?? 0,
       })}
       &nbsp;
-      <strong>{getFileName(selection)}</strong>
+      <strong>
+        {diffMode === 'project' ? t('whole_paper') : getFileName(selection)}
+      </strong>
     </div>
   )
 }

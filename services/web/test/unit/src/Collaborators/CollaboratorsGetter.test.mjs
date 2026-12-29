@@ -104,6 +104,20 @@ describe('CollaboratorsGetter', function () {
     ctx.ProjectMock.verify()
   })
 
+  describe('isProjectAdmin', function () {
+    it('is true only for an editor with the flag', async function (ctx) {
+      ctx.project.projectAdmin_refs = [ctx.readWriteRef1, ctx.readOnlyRef1]
+      const access = await ctx.CollaboratorsGetter.promises.getProjectAccess(
+        ctx.project._id
+      )
+      expect(access.isProjectAdmin(ctx.readWriteRef1)).to.equal(true)
+      expect(access.isProjectAdmin(ctx.readWriteRef2)).to.equal(false)
+      expect(access.isProjectAdmin(ctx.readOnlyRef1)).to.equal(false)
+      expect(access.isProjectAdmin(ctx.ownerRef)).to.equal(false)
+      expect(access.isProjectAdmin(null)).to.equal(false)
+    })
+  })
+
   describe('getMemberIdsWithPrivilegeLevels', function () {
     describe('with project', function () {
       it('should return an array of member ids with their privilege levels', async function (ctx) {

@@ -9,6 +9,7 @@ import { useProjectContext } from '@/shared/context/project-context'
 import { useConnectionContext } from '@/features/ide-react/context/connection-context'
 import { useIdeReactContext } from '@/features/ide-react/context/ide-react-context'
 import { useModalsContext } from '@/features/ide-react/context/modals-context'
+import { useEditorContext } from '@/shared/context/editor-context'
 import { debugConsole } from '@/utils/debugging'
 import { useCallback } from 'react'
 import { PublicAccessLevel } from '../../../../../types/public-access-level'
@@ -19,6 +20,7 @@ function useSocketListeners() {
   const { socket } = useConnectionContext()
   const { showGenericMessageModal } = useModalsContext()
   const { permissionsLevel } = useIdeReactContext()
+  const { canShareProject } = useEditorContext()
   const { projectId, updateProject } = useProjectContext()
   const location = useLocation()
 
@@ -109,7 +111,7 @@ function useSocketListeners() {
             })
         }
 
-        if (data.invites && permissionsLevel === 'owner') {
+        if (data.invites && canShareProject) {
           listProjectInvites(projectId)
             .then(({ invites }) => {
               if (invites) {
@@ -121,7 +123,7 @@ function useSocketListeners() {
             })
         }
       },
-      [projectId, updateProject, permissionsLevel]
+      [projectId, updateProject, permissionsLevel, canShareProject]
     )
   )
 

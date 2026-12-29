@@ -32,6 +32,7 @@ export const EditorContext = createContext<
       renameProject: (newName: string) => void
       insertSymbol?: (symbol: SymbolWithCharacter) => void
       isProjectOwner: boolean
+      canShareProject: boolean
       isRestrictedTokenMember?: boolean
       isPendingEditor: boolean
       hasSuggestionsLeft: boolean
@@ -129,6 +130,12 @@ export const EditorProvider: FC<React.PropsWithChildren> = ({ children }) => {
     [members, userId]
   )
 
+  const canShareProject =
+    owner?._id === userId ||
+    Boolean(
+      members?.some(member => member._id === userId && member.projectAdmin)
+    )
+
   const renameProject = useCallback(
     (newName: string) => {
       const oldName = projectName
@@ -187,6 +194,7 @@ export const EditorProvider: FC<React.PropsWithChildren> = ({ children }) => {
       hasPremiumCompile: features?.compileGroup === 'priority',
       renameProject,
       isProjectOwner: owner?._id === userId,
+      canShareProject,
       isRestrictedTokenMember: getMeta('ol-isRestrictedTokenMember'),
       isPendingEditor,
       insertSymbol,
@@ -210,6 +218,7 @@ export const EditorProvider: FC<React.PropsWithChildren> = ({ children }) => {
       features?.compileGroup,
       owner,
       userId,
+      canShareProject,
       renameProject,
       isPendingEditor,
       insertSymbol,

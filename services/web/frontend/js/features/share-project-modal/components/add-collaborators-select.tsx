@@ -41,7 +41,9 @@ function AddCollaboratorsSelect({
   const isSharingUpdatesEnabled = useFeatureFlag('sharing-updates')
   const { t } = useTranslation()
   const { features } = useProjectContext()
-  const [privileges, setPrivileges] = useState<PermissionsLevel>('readAndWrite')
+  const [privileges, setPrivileges] = useState<
+    PermissionsLevel | 'admin'
+  >('readAndWrite')
 
   const isMounted = useIsMounted()
 
@@ -53,11 +55,16 @@ function AddCollaboratorsSelect({
 
   const privilegeOptions = useMemo(() => {
     const options: {
-      key: PermissionsLevel
+      key: PermissionsLevel | 'admin'
       label: string
       description?: string | null
       icon: AvailableUnfilledIcon
     }[] = [
+      {
+        key: 'admin',
+        label: t('admin_role'),
+        icon: 'person_edit',
+      },
       {
         key: 'readAndWrite',
         label: t('editor'),

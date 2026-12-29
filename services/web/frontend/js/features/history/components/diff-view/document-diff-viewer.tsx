@@ -5,13 +5,17 @@ import {
   Extension,
   StateEffect,
 } from '@codemirror/state'
-import { EditorView, lineNumbers } from '@codemirror/view'
+import { EditorView } from '@codemirror/view'
 import { indentationMarkers } from '@replit/codemirror-indentation-markers'
 import { highlights, setHighlightsEffect } from '../../extensions/highlights'
+import {
+  fileHeaders as fileHeadersExtension,
+  setFileHeadersEffect,
+} from '../../extensions/file-headers'
 import { useUserSettingsContext } from '@/shared/context/user-settings-context'
 import { theme, Options, setOptionsTheme } from '../../extensions/theme'
 import { indentUnit } from '@codemirror/language'
-import { Highlight } from '../../services/types/doc'
+import { FileHeader, Highlight } from '../../services/types/doc'
 import useIsMounted from '../../../../shared/hooks/use-is-mounted'
 import {
   highlightLocations,
@@ -27,7 +31,7 @@ function extensions(themeOptions: Options): Extension[] {
     EditorView.editable.of(false),
     EditorState.readOnly.of(true),
     EditorView.contentAttributes.of({ tabindex: '0' }),
-    lineNumbers(),
+    fileHeadersExtension(),
     EditorView.lineWrapping,
     indentUnit.of('    '), // TODO: Vary this by file type
     indentationMarkers({ hideFirstIndent: true, highlightActiveBlock: false }),
@@ -38,12 +42,16 @@ function extensions(themeOptions: Options): Extension[] {
   ]
 }
 
+const NO_FILE_HEADERS: FileHeader[] = []
+
 function DocumentDiffViewer({
   doc,
   highlights,
+  fileHeaders = NO_FILE_HEADERS,
 }: {
   doc: string
   highlights: Highlight[]
+  fileHeaders?: FileHeader[]
 }) {
   const { userSettings } = useUserSettingsContext()
   const { fontFamily, fontSize, lineHeight } = userSettings
@@ -100,7 +108,10 @@ function DocumentDiffViewer({
   const { before, after } = highlightLocations
 
   useEffect(() => {
-    const effects: StateEffect<unknown>[] = [setHighlightsEffect.of(highlights)]
+    const effects: StateEffect<unknown>[] = [
+      setHighlightsEffect.of(highlights),
+      setFileHeadersEffect.of(fileHeaders),
+    ]
     if (highlights.length > 0) {
       const { from, to } = highlights[0].range
       effects.push(
@@ -113,7 +124,7 @@ function DocumentDiffViewer({
       changes: { from: 0, to: view.state.doc.length, insert: doc },
       effects,
     })
-  }, [doc, highlights, view])
+  }, [doc, highlights, fileHeaders, view])
 
   // Update the document diff viewer theme whenever the font size, font family
   // or line height user setting changes

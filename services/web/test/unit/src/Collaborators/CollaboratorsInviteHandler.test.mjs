@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import sinon from 'sinon'
 import mongodb from 'mongodb-legacy'
 import Crypto from 'node:crypto'
@@ -231,7 +231,12 @@ describe('CollaboratorsInviteHandler', function () {
         expect(invite).to.not.equal(null)
         expect(invite).to.not.equal(undefined)
         expect(invite).to.be.instanceof(Object)
-        expect(invite).to.have.all.keys(['_id', 'email', 'privileges'])
+        expect(invite).to.have.all.keys([
+          '_id',
+          'email',
+          'privileges',
+          'projectAdmin',
+        ])
       })
 
       it('should have generated a random token', async function (ctx) {
@@ -258,6 +263,37 @@ describe('CollaboratorsInviteHandler', function () {
           .calledWith(ctx.projectId, ctx.sendingUser)
           .should.equal(true)
       })
+    })
+
+    it('keeps the link of the invite for the people who manage access', async function (ctx) {
+      ctx.settings.siteUrl = 'https://latex.example.com'
+      const inviteId = new ObjectId()
+      ctx.CollaboratorsInviteHelper.decryptToken = sinon
+        .stub()
+        .withArgs('encrypted-token')
+        .resolves('the-token')
+      ctx.ProjectInvite.prototype.save.callsFake(async function () {
+        ctx.saved = this
+        this.toObject = () => this
+        return this
+      })
+      await ctx.call()
+      ctx.ProjectInvite.findOne.returns({ exec: async () => ctx.saved })
+      expect(
+        await ctx.CollaboratorsInviteHandler.promises.getInviteLink(
+          ctx.projectId,
+          inviteId
+        )
+      ).to.equal(
+        `https://latex.example.com/project/${ctx.projectId}/invite/token/the-token`
+      )
+      ctx.ProjectInvite.findOne.returns({ exec: async () => ({}) })
+      expect(
+        await ctx.CollaboratorsInviteHandler.promises.getInviteLink(
+          ctx.projectId,
+          inviteId
+        )
+      ).to.equal(null)
     })
 
     describe('when saving model produces an error', function () {
@@ -593,6 +629,18 @@ describe('CollaboratorsInviteHandler', function () {
       })
     })
 
+    it('makes the invitee a project admin when the invite says so', async function (ctx) {
+      ctx.fakeInvite.projectAdmin = true
+      await ctx.call()
+      ctx.CollaboratorsHandler.promises.addUserIdToProject.should.have.been.calledWith(
+        ctx.projectId,
+        ctx.sendingUserId,
+        ctx.userId,
+        'readAndWrite',
+        { projectAdmin: true }
+      )
+    })
+
     describe('when the invite is for readOnly access', function () {
       beforeEach(function (ctx) {
         ctx.fakeInvite.privileges = 'readOnly'
@@ -904,6 +952,34 @@ describe('CollaboratorsInviteHandler', function () {
         it('should produce an error', async function (ctx) {
           await expect(ctx.call()).to.be.rejectedWith(Error)
         })
+      })
+    })
+
+    describe('when anybody can make an account', function () {
+      beforeEach(function (ctx) {
+        vi.stubEnv('OVERLEAF_ALLOW_PUBLIC_REGISTRATION', 'true')
+        ctx.invite.email = 'ada@example.com'
+      })
+
+      afterEach(function () {
+        vi.unstubAllEnvs()
+      })
+
+      it('does not show the invite to an account with an unconfirmed email', async function (ctx) {
+        ctx.existingUser.emails = [
+          { email: 'ada@example.com' },
+          { email: 'other@example.com', confirmedAt: new Date() },
+        ]
+        await ctx.call()
+        ctx.notification.create.callCount.should.equal(0)
+      })
+
+      it('shows the invite to an account with a confirmed email', async function (ctx) {
+        ctx.existingUser.emails = [
+          { email: 'ada@example.com', confirmedAt: new Date() },
+        ]
+        await ctx.call()
+        ctx.notification.create.callCount.should.equal(1)
       })
     })
 

@@ -358,6 +358,13 @@ async function canUserAdminProject(userId, projectId, token) {
   )
 }
 
+async function canUserShareProject(userId, projectId, token) {
+  if (await canUserAdminProject(userId, projectId, token)) return true
+  const projectAccess =
+    await CollaboratorsGetter.promises.getProjectAccess(projectId)
+  return projectAccess.isProjectAdmin(userId)
+}
+
 async function isUserSiteAdmin(userId) {
   if (!userId) {
     return false
@@ -425,6 +432,7 @@ export default {
   canUserWriteProjectSettings: callbackify(canUserWriteProjectSettings),
   canUserRenameProject: callbackify(canUserRenameProject),
   canUserAdminProject: callbackify(canUserAdminProject),
+  canUserShareProject: callbackify(canUserShareProject),
   getPrivilegeLevelForProject: callbackify(getPrivilegeLevelForProject),
   isRestrictedUser,
   isRestrictedUserForProject: callbackify(isRestrictedUserForProject),
@@ -437,6 +445,7 @@ export default {
     canUserWriteProjectSettings,
     canUserRenameProject,
     canUserAdminProject,
+    canUserShareProject,
     getPrivilegeLevelForProject,
     getPrivilegeLevelForProjectWithProjectAccess,
     isRestrictedUserForProject,

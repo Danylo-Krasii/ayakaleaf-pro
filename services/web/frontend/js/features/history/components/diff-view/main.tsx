@@ -32,8 +32,14 @@ function Main({ diff, isLoading }: MainProps) {
   }
 
   if (diff.docDiff) {
-    const { doc, highlights } = diff.docDiff
-    return <DocumentDiffViewer doc={doc} highlights={highlights} />
+    const { doc, highlights, fileHeaders } = diff.docDiff
+    return (
+      <DocumentDiffViewer
+        doc={doc}
+        highlights={highlights}
+        fileHeaders={fileHeaders}
+      />
+    )
   }
 
   return null

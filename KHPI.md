@@ -16,7 +16,10 @@ This page lists what the fork changes, so that a new official version can be mer
 | The department logo, the name "MMI LaTeX Editor", the footer link to this source, no "Digital Science" line | `services/web/public`, `services/web/frontend/js/shared` (`svgs`, `components/sidebar`), `services/web/config/settings.defaults.js`, `server-ce/config/settings.js`, `server-ce/Dockerfile` |
 | An error in a page of a module does not stop the site (`catchErrors`), a bad link to the login page gives an error page. An error during the start stops the web server, so that it starts again | `services/web/config/settings.defaults.js`, `services/web/app.mjs`, `login-register`: `LoginRegisterRouter.mjs` |
 | A new email address needs a confirmation code. Without a mail server only an administrator changes it | `user-emails`: `UserEmailsRouter.mjs` |
-| The site does not start with a sign-up that skips the email check. One address gets at most three activation emails in an hour | `login-register`: `index.mjs`, `RegisterController.mjs` |
+| One address gets at most three activation emails in an hour | `login-register`: `RegisterController.mjs` |
+| A third level of access, "Admin", next to view and write: an admin of a project invites people and changes their access. A pending invitation has a button that copies its link, so the invitation needs no mail server | see "Access to a project" |
+| Tick boxes in the history: the ticked changes are shown together, as if they were one change | see "History" |
+| The changes of the whole paper in one text, and in the PDF side by side | see "History", `services/web/modules/history-pdf-diff` |
 | No "Run" button for Python files, because the code ran with the rights of the reader's account. The build does not download its packages | `splitTestOverrides` in `services/web/config/settings.defaults.js`, `server-ce/genScript.js`, `.github/workflows/test_ops_image.yml` |
 | Limits for each compile: 1 processor, 512 processes, 512 MB for one file | `services/clsi/app/js/DockerRunner.mjs` |
 | The GitHub sync does not start without sandboxed compiles | `github-sync`: `index.mjs` |
@@ -31,6 +34,20 @@ This page lists what the fork changes, so that a new official version can be mer
 ## Colours
 
 `services/web/frontend/stylesheets/foundations/colors.scss` holds the scale `$brand-*`, made from the logo colour `#81413a`. The Overleaf names `$green-*` point to it, so that the other stylesheets stay as they are. The real green is `$positive-*`, and it stays where green means success or added text. `--border-accent-themed` is the line under an active tab: the logo colour, and a lighter shade of it in the dark theme. The colours of the emails are in `emailStyles.mjs`.
+
+## Access to a project
+
+Everybody with an account sees only the own projects and the projects with an invitation. The owner and the admins of a project invite people by email in the "Share" window and give each person view, write or admin access. They can change it later. Only the owner deletes the project, gives it to another person or answers a request for access. The flag is `projectAdmin_refs` in `Project.mjs`, and an admin always has write access too. The check is `ensureUserCanShareProject` in `AuthorizationMiddleware.mjs`.
+
+An invitation belongs to the person who has its link. So the notice in the project list appears only for a confirmed email address when the sign-up is open to everybody: otherwise a stranger could register the address of an invited colleague and accept. "Resend" makes a new link, and the old one stops working.
+
+## History
+
+- **Ticks.** `only=3-5,8-9` in the requests to `project-history` names the ticked versions. The text is that of the last ticked version. Changes without a tick stay in it as normal text without a colour (`DiffGenerator.js`, `FileTreeDiffGenerator.js`).
+- **Whole paper.** The browser loads the changed files one by one and joins them (`join-diffs.ts`).
+- **PDF.** `history-pdf-diff` compiles both versions, each in a compile folder of its own, so that the PDF of the editor stays as it is. The browser reads the words and the pictures of both files, matches them, and glues the pages into two columns. Red words on the left are removed, green words on the right are added. A changed picture gets a frame. A word or a picture that only moved to another page gets no mark. Numbers that LaTeX counts (citations, equations, figures) get only a line under them when the numbering shifts.
+
+A drawing made with LaTeX commands (TikZ) is not a picture for the comparison: only its words are compared.
 
 ## Automatic sync
 
@@ -56,7 +73,7 @@ The sync uses the GitHub account of the project owner who linked the repository.
 |---|---|---|
 | `OVERLEAF_TRUSTED_PROXY_IPS` | `loopback,<address of the HTTPS server>` | without it all visitors share one login limit, and one person can block the login |
 | `OVERLEAF_SECURE_COOKIE` | `true` | the browser sends the login cookie only over HTTPS |
-| `OVERLEAF_ALLOW_PUBLIC_REGISTRATION` | `@<domain>` | the sign-up sends an activation email, so that nobody registers the address of another person |
+| `OVERLEAF_ALLOW_PUBLIC_REGISTRATION` | `true`, or `@<domain>` with a mail server | `true`: everybody makes an account with a password, without an email check. `@<domain>`: only addresses of this domain, and the sign-up sends an activation email |
 | `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY` | keys from Google | stops programs that sign up many addresses |
 
 Put the compile folders (`data/compiles` and `data/output`) and the data folder of Docker (`/var/lib/docker`, where a compile writes its temporary files) on a disk partition without the database. The file limit holds for one file, not for all files of a compile.
@@ -70,7 +87,7 @@ The workflow "Build Release Image" builds the newest `release-v*` branch and pub
 1. Merge `ayaka-notes/ayakaleaf-pro` into a branch of this repository.
 2. Solve the conflicts. They can only be in the files of the first table.
 3. Run `develop/bin/sync`, which completes `yarn.lock`, and commit the file. The builds stop when it is not complete.
-4. Run the unit tests of the modules `github-sync`, `github-auto-sync`, `login-register` and `user-emails`, the frontend test of `github-auto-sync`, and the tests of `services/clsi`.
+4. Run the unit tests of the modules `github-sync`, `github-auto-sync`, `history-pdf-diff`, `login-register` and `user-emails` and of `Collaborators` and `Authorization`, the frontend tests of `github-auto-sync`, `history-pdf-diff` and `history/utils`, and the tests of `services/clsi` and `services/project-history`.
 5. Start the new image on a test server with a linked test repository, and run the browser check. It makes two test commits.
 
 ```sh

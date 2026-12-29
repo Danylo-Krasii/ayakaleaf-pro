@@ -132,6 +132,7 @@ describe('CollaboratorsHandler', function () {
             },
             {
               $pull: {
+                projectAdmin_refs: ctx.userId,
                 collaberator_refs: ctx.userId,
                 reviewer_refs: ctx.userId,
                 readOnly_refs: ctx.userId,
@@ -448,6 +449,7 @@ describe('CollaboratorsHandler', function () {
             },
             {
               $pull: {
+                projectAdmin_refs: ctx.userId,
                 collaberator_refs: ctx.userId,
                 reviewer_refs: ctx.userId,
                 readOnly_refs: ctx.userId,
@@ -627,6 +629,7 @@ describe('CollaboratorsHandler', function () {
           },
           {
             $pull: {
+              projectAdmin_refs: ctx.userId,
               collaberator_refs: ctx.userId,
               pendingEditor_refs: ctx.userId,
               pendingReviewer_refs: ctx.userId,
@@ -663,6 +666,7 @@ describe('CollaboratorsHandler', function () {
           {
             $addToSet: { collaberator_refs: ctx.userId },
             $pull: {
+              projectAdmin_refs: ctx.userId,
               readOnly_refs: ctx.userId,
               reviewer_refs: ctx.userId,
               pendingEditor_refs: ctx.userId,
@@ -679,6 +683,25 @@ describe('CollaboratorsHandler', function () {
         ctx.project._id,
         ctx.userId,
         'readAndWrite'
+      )
+    })
+
+    it('sets a collaborator to project admin', async function (ctx) {
+      ctx.ProjectMock.expects('updateOne')
+        .withArgs(sinon.match({ _id: ctx.project._id }), {
+          $addToSet: {
+            collaberator_refs: ctx.userId,
+            projectAdmin_refs: ctx.userId,
+          },
+          $pull: sinon.match.has('readOnly_refs', ctx.userId),
+        })
+        .chain('exec')
+        .resolves({ matchedCount: 1 })
+      await ctx.CollaboratorsHandler.promises.setCollaboratorPrivilegeLevel(
+        ctx.project._id,
+        ctx.userId,
+        'readAndWrite',
+        { projectAdmin: true }
       )
     })
 
@@ -708,6 +731,7 @@ describe('CollaboratorsHandler', function () {
               $addToSet: { reviewer_refs: ctx.userId },
               $set: { track_changes: { [ctx.userId]: true } },
               $pull: {
+                projectAdmin_refs: ctx.userId,
                 readOnly_refs: ctx.userId,
                 collaberator_refs: ctx.userId,
                 pendingEditor_refs: ctx.userId,
@@ -756,6 +780,7 @@ describe('CollaboratorsHandler', function () {
               $addToSet: { reviewer_refs: ctx.userId },
               $set: { [`track_changes.${ctx.userId}`]: true },
               $pull: {
+                projectAdmin_refs: ctx.userId,
                 readOnly_refs: ctx.userId,
                 collaberator_refs: ctx.userId,
                 pendingEditor_refs: ctx.userId,
@@ -795,6 +820,7 @@ describe('CollaboratorsHandler', function () {
               pendingEditor_refs: ctx.userId,
             },
             $pull: {
+              projectAdmin_refs: ctx.userId,
               collaberator_refs: ctx.userId,
               reviewer_refs: ctx.userId,
               pendingReviewer_refs: ctx.userId,
@@ -833,6 +859,7 @@ describe('CollaboratorsHandler', function () {
               pendingReviewer_refs: ctx.userId,
             },
             $pull: {
+              projectAdmin_refs: ctx.userId,
               collaberator_refs: ctx.userId,
               reviewer_refs: ctx.userId,
               pendingEditor_refs: ctx.userId,

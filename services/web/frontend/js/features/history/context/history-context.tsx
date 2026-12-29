@@ -10,7 +10,7 @@ import {
 import { useLayoutContext } from '../../../shared/context/layout-context'
 import { useUserContext } from '../../../shared/context/user-context'
 import { useProjectContext } from '../../../shared/context/project-context'
-import { HistoryContextValue } from './types/history-context-value'
+import { DiffMode, HistoryContextValue } from './types/history-context-value'
 import { diffFiles, fetchLabels, fetchUpdates } from '../services/api'
 import { renamePathnameKey } from '../utils/file-tree'
 import { isFileRenamed } from '../utils/file-diff'
@@ -27,6 +27,7 @@ import {
 import { Selection } from '../services/types/selection'
 import { useErrorBoundary } from 'react-error-boundary'
 import { getUpdateForVersion } from '../utils/history-details'
+import { onlyTickedParam } from '../utils/ticked'
 import { getHueForUserId } from '@/shared/utils/colors'
 
 // Allow testing of infinite scrolling by providing query string parameters to
@@ -85,6 +86,7 @@ function useHistory() {
   const currentUserIsOwner = projectOwnerId === userId
 
   const [selection, setSelection] = useState<Selection>(selectionInitialState)
+  const [diffMode, setDiffMode] = useState<DiffMode>('file')
 
   const [updatesInfo, setUpdatesInfo] = useState<
     HistoryContextValue['updatesInfo']
@@ -242,6 +244,8 @@ function useHistory() {
   const { fromV, toV } = updateRange || {}
   const { updates } = updatesInfo
 
+  const only = onlyTickedParam(selection)
+
   const updateForToV =
     toV === undefined ? undefined : getUpdateForVersion(toV, updates)
 
@@ -256,7 +260,7 @@ function useHistory() {
     let abortController: AbortController | null = new AbortController()
     setLoadingFileDiffs(true)
 
-    diffFiles(projectId, fromV, toV, abortController.signal)
+    diffFiles(projectId, fromV, toV, only, abortController.signal)
       .then(({ diff: files }) => {
         setSelection(previousSelection => {
           const selectedFile = autoSelectFile(
@@ -292,7 +296,7 @@ function useHistory() {
         abortController.abort()
       }
     }
-  }, [projectId, fromV, toV, updateForToV, showBoundary])
+  }, [projectId, fromV, toV, only, updateForToV, showBoundary])
 
   useEffect(() => {
     // Set update range if there isn't one and updates have loaded
@@ -325,6 +329,8 @@ function useHistory() {
       projectId,
       selection,
       setSelection,
+      diffMode,
+      setDiffMode,
       fetchNextBatchOfUpdates,
       resetSelection,
     }),
@@ -341,6 +347,8 @@ function useHistory() {
       projectId,
       selection,
       setSelection,
+      diffMode,
+      setDiffMode,
       fetchNextBatchOfUpdates,
       resetSelection,
     ]

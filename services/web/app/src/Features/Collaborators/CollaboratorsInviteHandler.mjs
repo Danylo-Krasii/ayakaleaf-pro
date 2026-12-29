@@ -14,6 +14,7 @@ import PrivilegeLevels, {
 } from '../Authorization/PrivilegeLevels.mjs'
 import LimitationsManager from '../Subscription/LimitationsManager.mjs'
 import ProjectAuditLogHandler from '../Project/ProjectAuditLogHandler.mjs'
+import Settings from '@overleaf/settings'
 import _ from 'lodash'
 
 const CollaboratorsInviteHandler = {
@@ -21,9 +22,19 @@ const CollaboratorsInviteHandler = {
     const { email } = invite
     const existingUser = await UserGetter.promises.getUserByAnyEmail(email, {
       _id: 1,
+      emails: 1,
     })
     if (existingUser == null) {
       logger.debug({ projectId, email }, 'no existing user found, returning')
+      return null
+    }
+    if (
+      process.env.OVERLEAF_ALLOW_PUBLIC_REGISTRATION === 'true' &&
+      !existingUser.emails?.some(
+        emailData => emailData.email === email && emailData.confirmedAt
+      )
+    ) {
+      logger.debug({ projectId, email }, 'email not confirmed, returning')
       return null
     }
     const project = await ProjectGetter.promises.getProject(projectId, {
@@ -73,19 +84,28 @@ const CollaboratorsInviteHandler = {
     await notificationJob
   },
 
-  async inviteToProject(projectId, sendingUser, email, privileges) {
+  async inviteToProject(
+    projectId,
+    sendingUser,
+    email,
+    privileges,
+    projectAdmin = false
+  ) {
     logger.debug(
       { projectId, sendingUserId: sendingUser._id, email, privileges },
       'adding invite'
     )
     const token = CollaboratorsInviteHelper.generateToken()
+    const encryptedToken = await CollaboratorsInviteHelper.encryptToken(token)
     const tokenHmac = CollaboratorsInviteHelper.hashInviteToken(token)
     let invite = new ProjectInvite({
       email,
+      encryptedToken,
       tokenHmac,
       sendingUserId: sendingUser._id,
       projectId,
       privileges,
+      projectAdmin,
       reusable: false,
     })
     invite = await invite.save()
@@ -97,7 +117,20 @@ const CollaboratorsInviteHandler = {
       token,
     })
 
-    return _.pick(invite, ['_id', 'email', 'privileges'])
+    return _.pick(invite, ['_id', 'email', 'privileges', 'projectAdmin'])
+  },
+
+  async getInviteLink(projectId, inviteId) {
+    const invite = await ProjectInvite.findOne({
+      _id: inviteId,
+      projectId,
+      reusable: { $ne: true },
+    }).exec()
+    if (!invite?.encryptedToken) return null
+    const token = await CollaboratorsInviteHelper.decryptToken(
+      invite.encryptedToken
+    )
+    return `${Settings.siteUrl}/project/${projectId}/invite/token/${token}`
   },
 
   async revokeInviteForUser(projectId, targetEmails) {
@@ -148,7 +181,8 @@ const CollaboratorsInviteHandler = {
       projectId,
       sendingUser,
       invite.email,
-      invite.privileges
+      invite.privileges,
+      invite.projectAdmin
     )
   },
 
@@ -159,6 +193,7 @@ const CollaboratorsInviteHandler = {
 
     let privilegeLevel = invite.privileges
     const opts = {}
+    if (invite.projectAdmin) opts.projectAdmin = true
     if (
       [PrivilegeLevels.READ_AND_WRITE, PrivilegeLevels.REVIEW].includes(
         invite.privileges

@@ -44,6 +44,7 @@ async function removeUserFromProject(projectId, userId) {
       {
         $pull: {
           collaberator_refs: userId,
+          projectAdmin_refs: userId,
           readOnly_refs: userId,
           reviewer_refs: userId,
           pendingEditor_refs: userId,
@@ -103,7 +104,7 @@ async function addUserIdToProject(
   addingUserId,
   userId,
   privilegeLevel,
-  { pendingEditor, pendingReviewer } = {}
+  { pendingEditor, pendingReviewer, projectAdmin } = {}
 ) {
   AsyncLocalStorage.removeItem(`projectAccess:${projectId}`)
   const project = await ProjectGetter.promises.getProject(projectId, {
@@ -124,6 +125,7 @@ async function addUserIdToProject(
   }
   if (privilegeLevel === PrivilegeLevels.READ_AND_WRITE) {
     level = { collaberator_refs: userId }
+    if (projectAdmin) level.projectAdmin_refs = userId
     logger.debug(
       { privileges: 'readAndWrite', userId, projectId },
       'adding user'
@@ -291,7 +293,7 @@ async function setCollaboratorPrivilegeLevel(
   projectId,
   userId,
   privilegeLevel,
-  { pendingEditor, pendingReviewer } = {},
+  { pendingEditor, pendingReviewer, projectAdmin } = {},
   auditInfo = {}
 ) {
   AsyncLocalStorage.removeItem(`projectAccess:${projectId}`)
@@ -388,6 +390,11 @@ async function setCollaboratorPrivilegeLevel(
       throw new OError(`unknown privilege level: ${privilegeLevel}`)
     }
   }
+  if (projectAdmin && privilegeLevel === PrivilegeLevels.READ_AND_WRITE) {
+    update.$addToSet.projectAdmin_refs = userId
+  } else {
+    update.$pull.projectAdmin_refs = userId
+  }
   const mongoResponse = await Project.updateOne(query, update).exec()
   if (mongoResponse.matchedCount === 0) {
     throw new Errors.NotFoundError('project or collaborator not found')
@@ -400,7 +407,9 @@ async function setCollaboratorPrivilegeLevel(
     auditInfo.ipAddress,
     {
       userId,
-      role: CollaboratorsInviteHelper.privilegeLevelToRole(privilegeLevel),
+      role: CollaboratorsInviteHelper.privilegeLevelToRole(
+        projectAdmin ? 'admin' : privilegeLevel
+      ),
     }
   )
 

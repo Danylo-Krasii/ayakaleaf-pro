@@ -53,14 +53,14 @@ export default {
     webRouter.put(
       '/project/:Project_id/users/:user_id',
       AuthenticationController.requireLogin(),
-      AuthorizationMiddleware.ensureUserCanAdminProject,
+      AuthorizationMiddleware.ensureUserCanShareProject,
       CollaboratorsController.setCollaboratorInfo
     )
 
     webRouter.delete(
       '/project/:Project_id/users/:user_id',
       AuthenticationController.requireLogin(),
-      AuthorizationMiddleware.ensureUserCanAdminProject,
+      AuthorizationMiddleware.ensureUserCanShareProject,
       CollaboratorsController.removeUserFromProject
     )
 
@@ -120,14 +120,14 @@ export default {
         ipOnly: true,
       }),
       AuthenticationController.requireLogin(),
-      AuthorizationMiddleware.ensureUserCanAdminProject,
+      AuthorizationMiddleware.ensureUserCanShareProject,
       CollaboratorsInviteController.inviteToProject
     )
 
     webRouter.get(
       '/project/:Project_id/invites',
       AuthenticationController.requireLogin(),
-      AuthorizationMiddleware.ensureUserCanAdminProject,
+      AuthorizationMiddleware.ensureUserCanShareProject,
       CollaboratorsInviteController.getAllInvites
     )
 
@@ -154,8 +154,15 @@ export default {
     webRouter.delete(
       '/project/:Project_id/invite/:invite_id',
       AuthenticationController.requireLogin(),
-      AuthorizationMiddleware.ensureUserCanAdminProject,
+      AuthorizationMiddleware.ensureUserCanShareProject,
       CollaboratorsInviteController.revokeInvite
+    )
+
+    webRouter.get(
+      '/project/:Project_id/invite/:invite_id/link',
+      AuthenticationController.requireLogin(),
+      AuthorizationMiddleware.ensureUserCanShareProject,
+      CollaboratorsInviteController.getInviteLink
     )
 
     webRouter.post(
@@ -164,7 +171,7 @@ export default {
         params: ['Project_id'],
       }),
       AuthenticationController.requireLogin(),
-      AuthorizationMiddleware.ensureUserCanAdminProject,
+      AuthorizationMiddleware.ensureUserCanShareProject,
       CollaboratorsInviteController.generateNewInvite
     )
 

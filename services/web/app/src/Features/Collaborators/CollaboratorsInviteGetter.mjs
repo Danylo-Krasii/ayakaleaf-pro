@@ -9,7 +9,7 @@ async function getAllInvites(projectId) {
     projectId,
     reusable: { $ne: true },
   })
-    .select('_id email privileges')
+    .select('_id email privileges projectAdmin')
     .exec()
   logger.debug(
     { projectId, count: invites.length },

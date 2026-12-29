@@ -1,8 +1,8 @@
 import { useCallback } from 'react'
 import { useShareProjectContext } from './share-project-modal'
 import { useTranslation } from 'react-i18next'
-import MemberPrivileges from './member-privileges'
-import { resendInvite, revokeInvite } from '../utils/api'
+import MemberPrivileges, { memberRole } from './member-privileges'
+import { getInviteLink, resendInvite, revokeInvite } from '../utils/api'
 import { useProjectContext } from '@/shared/context/project-context'
 import { sendMB } from '@/infrastructure/event-tracking'
 import OLRow from '@/shared/components/ol/ol-row'
@@ -23,10 +23,10 @@ import { useFeatureFlag } from '@/shared/context/split-test-context'
 
 export default function Invite({
   invite,
-  isProjectOwner,
+  canShareProject,
 }: {
   invite: ProjectMember
-  isProjectOwner: boolean
+  canShareProject: boolean
 }) {
   const isSharingUpdatesEnabled = useFeatureFlag('sharing-updates')
   const { t } = useTranslation()
@@ -40,24 +40,25 @@ export default function Invite({
           {t('pending_invite')}
         </OLBadge>
       </div>
-      {isProjectOwner ? (
+      {canShareProject ? (
         <OLDropdown align="end" onSelect={() => {}}>
           <OLDropdownToggle
             variant="ghost"
             className="d-flex align-items-center gap-2 no-default-caret"
           >
-            <MemberPrivileges privileges={invite.privileges} />
+            <MemberPrivileges privileges={memberRole(invite)} />
             <MaterialIcon type="keyboard_arrow_down" />
           </OLDropdownToggle>
           <OLDropdownMenu>
             <ResendInvite invite={invite} />
+            <CopyInviteLink invite={invite} />
             <RevokeInvite invite={invite} />
           </OLDropdownMenu>
         </OLDropdown>
       ) : (
         <div className="h5 m-0 px-4 fw-semibold">
           <div className="form-control-plaintext border-0">
-            <MemberPrivileges privileges={invite.privileges} />
+            <MemberPrivileges privileges={memberRole(invite)} />
           </div>
         </div>
       )}
@@ -69,15 +70,20 @@ export default function Invite({
         <div className="small">
           {t('invite_not_accepted')}
           .&nbsp;
-          {isProjectOwner && <ResendInvite invite={invite} />}
+          {canShareProject && (
+            <>
+              <ResendInvite invite={invite} /> &middot;{' '}
+              <CopyInviteLink invite={invite} />
+            </>
+          )}
         </div>
       </OLCol>
 
       <OLCol xs={3} className="text-end">
-        <MemberPrivileges privileges={invite.privileges} />
+        <MemberPrivileges privileges={memberRole(invite)} />
       </OLCol>
 
-      {isProjectOwner && (
+      {canShareProject && (
         <OLCol xs={1} className="text-center">
           <RevokeInvite invite={invite} />
         </OLCol>
@@ -137,6 +143,46 @@ function ResendInvite({ invite }: { invite: ProjectMember }) {
       // ref={buttonRef}
     >
       {t('resend')}
+    </OLButton>
+  )
+}
+
+function CopyInviteLink({ invite }: { invite: ProjectMember }) {
+  const isSharingUpdatesEnabled = useFeatureFlag('sharing-updates')
+  const { t } = useTranslation()
+  const { monitorRequest, setError, inFlight, setSuccessActionMessage } =
+    useShareProjectContext()
+  const { projectId } = useProjectContext()
+
+  const handleClick = () =>
+    monitorRequest(async () => {
+      const { link } = await getInviteLink(projectId, invite)
+      await navigator.clipboard.writeText(link)
+    })
+      .then(() => setSuccessActionMessage(t('link_copied')))
+      .catch(error => {
+        if (error?.response?.status === 404) {
+          setError('invite_expired')
+        }
+      })
+
+  return isSharingUpdatesEnabled ? (
+    <DropdownMenuItem
+      as="button"
+      leadingIcon={<MaterialIcon type="link" />}
+      onClick={handleClick}
+      disabled={inFlight}
+    >
+      {t('copy_invite_link')}
+    </DropdownMenuItem>
+  ) : (
+    <OLButton
+      variant="link"
+      className="btn-inline-link"
+      onClick={handleClick}
+      disabled={inFlight}
+    >
+      {t('copy_invite_link')}
     </OLButton>
   )
 }

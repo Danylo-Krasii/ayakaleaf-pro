@@ -90,6 +90,7 @@ export default ProjectEditorHandler = {
       signUpDate: user.signUpDate,
       pendingEditor: member.pendingEditor,
       pendingReviewer: member.pendingReviewer,
+      projectAdmin: member.projectAdmin,
     }
   },
 
@@ -127,6 +128,8 @@ export default ProjectEditorHandler = {
     if (invites == null) {
       return []
     }
-    return invites.map(invite => _.pick(invite, ['_id', 'email', 'privileges']))
+    return invites.map(invite =>
+      _.pick(invite, ['_id', 'email', 'privileges', 'projectAdmin'])
+    )
   },
 }

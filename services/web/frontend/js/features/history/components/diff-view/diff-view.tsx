@@ -1,40 +1,71 @@
-import { useEffect, useMemo } from 'react'
+import { lazy, Suspense, useEffect, useMemo } from 'react'
 import Toolbar from './toolbar/toolbar'
 import Main from './main'
+import LoadingSpinner from '../../../../shared/components/loading-spinner'
 import { Diff, DocDiffResponse } from '../../services/types/doc'
+import { FileChanged, FileDiff } from '../../services/types/file'
 import { useHistoryContext } from '../../context/history-context'
 import { diffDoc } from '../../services/api'
 import { highlightsFromDiffResponse } from '../../utils/highlights-from-diff-response'
+import { isFileChanged } from '../../utils/file-diff'
+import { joinDiffs } from '../../utils/join-diffs'
+import { onlyTickedParam } from '../../utils/ticked'
 import { useErrorBoundary } from 'react-error-boundary'
 import useAsync from '../../../../shared/hooks/use-async'
 import { useTranslation } from 'react-i18next'
 
+const PdfDiffView = lazy(
+  () =>
+    import('@modules/history-pdf-diff/frontend/js/components/pdf-diff-view')
+)
+
+type FileDocDiff = { file: FileDiff; diff: DocDiffResponse['diff'] }
+
 function DiffView() {
-  const { selection, projectId, loadingFileDiffs, updatesInfo } =
+  const { selection, projectId, loadingFileDiffs, updatesInfo, diffMode } =
     useHistoryContext()
-  const { isLoading, data, runAsync } = useAsync<DocDiffResponse>()
+  const { isLoading, data, runAsync } = useAsync<FileDocDiff[]>()
   const { t } = useTranslation()
-  const { updateRange, selectedFile } = selection
+  const { updateRange, selectedFile, files } = selection
+  const only = onlyTickedParam(selection)
   const { showBoundary } = useErrorBoundary()
 
   const isCurrentVersion =
     !!updateRange && updatesInfo.updates[0].toV === updateRange.toV
 
+  const shownFiles = useMemo((): FileDiff[] => {
+    if (diffMode === 'project') {
+      return files
+        .filter((file): file is FileChanged => isFileChanged(file))
+        .sort((a, b) =>
+          a.pathname.localeCompare(b.pathname, undefined, { numeric: true })
+        )
+    }
+    return diffMode === 'file' && selectedFile?.pathname ? [selectedFile] : []
+  }, [diffMode, files, selectedFile])
+
   useEffect(() => {
-    if (!updateRange || !selectedFile?.pathname || loadingFileDiffs) {
+    if (!updateRange || loadingFileDiffs) {
       return
     }
 
     const { fromV, toV } = updateRange
     let abortController: AbortController | null = new AbortController()
+    const { signal } = abortController
 
     runAsync(
-      diffDoc(
-        projectId,
-        fromV,
-        toV,
-        selectedFile.pathname,
-        abortController.signal
+      Promise.all(
+        shownFiles.map(async file => {
+          const { diff } = await diffDoc(
+            projectId,
+            fromV,
+            toV,
+            file.pathname,
+            only,
+            signal
+          )
+          return { file, diff }
+        })
       )
     )
       .catch(showBoundary)
@@ -52,27 +83,37 @@ function DiffView() {
     projectId,
     runAsync,
     updateRange,
-    selectedFile,
+    shownFiles,
+    only,
     loadingFileDiffs,
     showBoundary,
   ])
 
-  const diff = useMemo(() => {
-    let diff: Diff | null
-
-    if (!data?.diff) {
-      diff = null
-    } else if ('binary' in data.diff) {
-      diff = { binary: true }
-    } else {
-      diff = {
-        binary: false,
-        docDiff: highlightsFromDiffResponse(data.diff, t),
-      }
+  const diff = useMemo((): Diff | null => {
+    if (!data?.length) {
+      return null
     }
 
-    return diff
-  }, [data, t])
+    if (diffMode === 'file') {
+      const [{ diff }] = data
+      return 'binary' in diff
+        ? { binary: true }
+        : { binary: false, docDiff: highlightsFromDiffResponse(diff, t) }
+    }
+
+    return {
+      binary: false,
+      docDiff: joinDiffs(
+        data.map(({ file, diff }) => ({
+          pathname: file.pathname,
+          operation: isFileChanged(file) ? file.operation : undefined,
+          ...('binary' in diff
+            ? { doc: '', highlights: [] }
+            : highlightsFromDiffResponse(diff, t)),
+        }))
+      ),
+    }
+  }, [data, diffMode, t])
 
   return (
     <div className="doc-panel">
@@ -84,7 +125,20 @@ function DiffView() {
         />
       </div>
       <div className="doc-container">
-        <Main diff={diff} isLoading={isLoading || loadingFileDiffs} />
+        {diffMode === 'pdf' ? (
+          updateRange && (
+            <Suspense fallback={<LoadingSpinner />}>
+              <PdfDiffView
+                projectId={projectId}
+                fromV={updateRange.fromV}
+                toV={updateRange.toV}
+                only={only}
+              />
+            </Suspense>
+          )
+        ) : (
+          <Main diff={diff} isLoading={isLoading || loadingFileDiffs} />
+        )}
       </div>
     </div>
   )

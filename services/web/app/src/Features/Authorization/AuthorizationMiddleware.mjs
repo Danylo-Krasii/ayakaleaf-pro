@@ -240,6 +240,23 @@ async function ensureUserCanAdminProject(req, res, next) {
   HttpErrorHandler.forbidden(req, res)
 }
 
+async function ensureUserCanShareProject(req, res, next) {
+  const projectId = _getProjectId(req)
+  const userId = _getUserId(req)
+  const token = TokenAccessHandler.getRequestToken(req, projectId)
+  const canShare = await AuthorizationManager.promises.canUserShareProject(
+    userId,
+    projectId,
+    token
+  )
+  if (canShare) {
+    logger.debug({ userId, projectId }, 'allowing user to share project')
+    return next()
+  }
+  logger.debug({ userId, projectId }, 'denying user to share project')
+  HttpErrorHandler.forbidden(req, res)
+}
+
 async function ensureUserIsMessageAuthor(req, res, next) {
   const projectId = _getProjectId(req)
   const messageId = _getMessageId(req)
@@ -350,6 +367,7 @@ export default {
     ensureUserCanWriteOrReviewProjectContent
   ),
   ensureUserCanAdminProject: expressify(ensureUserCanAdminProject),
+  ensureUserCanShareProject: expressify(ensureUserCanShareProject),
   ensureUserIsSiteAdmin: expressify(ensureUserIsSiteAdmin),
   ensureUserIsMessageAuthor: expressify(ensureUserIsMessageAuthor),
   restricted,

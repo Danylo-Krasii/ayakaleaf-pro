@@ -179,6 +179,83 @@ history-root {
     }
   }
 
+  .history-diff-mode {
+    flex-shrink: 0;
+  }
+
+  .history-pdf-diff {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--white);
+    color: var(--neutral-90);
+  }
+
+  .history-pdf-diff-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--spacing-02) var(--spacing-06);
+    border-bottom: 1px solid var(--neutral-20);
+  }
+
+  .history-pdf-diff-scroller {
+    flex: 1;
+    min-height: 0;
+    overflow-y: scroll;
+    display: flex;
+    justify-content: space-around;
+  }
+
+  .history-pdf-diff-strip {
+    position: relative;
+    overflow: hidden;
+    flex-shrink: 0;
+
+    canvas,
+    div {
+      position: absolute;
+    }
+
+    canvas {
+      left: 0;
+    }
+
+    div {
+      mix-blend-mode: multiply;
+    }
+  }
+
+  .history-pdf-diff-before {
+    --history-pdf-diff-color: #d93a3a;
+  }
+
+  .history-pdf-diff-after {
+    --history-pdf-diff-color: #2f9e44;
+  }
+
+  .history-pdf-diff-text {
+    background-color: color-mix(
+      in srgb,
+      var(--history-pdf-diff-color) 35%,
+      transparent
+    );
+  }
+
+  .history-pdf-diff-number {
+    border-bottom: 2px solid var(--history-pdf-diff-color);
+  }
+
+  .history-pdf-diff-picture {
+    outline: 3px solid var(--history-pdf-diff-color);
+  }
+
+  .history-version-tick {
+    float: left;
+    margin-right: var(--spacing-04);
+  }
+
   .history-version-main-details {
     color: var(--history-change-entry-color);
   }

@@ -12,6 +12,7 @@ export type ProjectMember = {
   last_name: string
   pendingEditor?: boolean
   pendingReviewer?: boolean
+  projectAdmin?: boolean
 }
 
 export type ProjectOwner = {

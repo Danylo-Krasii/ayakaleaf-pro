@@ -4,6 +4,8 @@ import { useShareProjectContext } from './share-project-modal'
 import TransferOwnershipModal from './transfer-ownership-modal'
 import { removeMemberFromProject, updateMember } from '../utils/api'
 import { useProjectContext } from '@/shared/context/project-context'
+import { useEditorContext } from '@/shared/context/editor-context'
+import { memberRole } from './member-privileges'
 import { sendMB } from '@/infrastructure/event-tracking'
 import { Select } from '@/shared/components/select'
 import type { ProjectMember } from '@/shared/context/types/project-metadata'
@@ -25,7 +27,11 @@ import DropdownMenuItem from '@/shared/components/dropdown/dropdown-menu-item'
 import { useFeatureFlag } from '@/shared/context/split-test-context'
 import classnames from 'classnames'
 
-type PermissionsOption = PermissionsLevel | 'removeAccess' | 'downgraded'
+type PermissionsOption =
+  | PermissionsLevel
+  | 'admin'
+  | 'removeAccess'
+  | 'downgraded'
 
 type EditMemberProps = {
   member: ProjectMember
@@ -48,9 +54,9 @@ export default function EditMember({
   isReviewerOnFreeProject,
 }: EditMemberProps) {
   const isSharingUpdatesEnabled = useFeatureFlag('sharing-updates')
-  const [privileges, setPrivileges] = useState<PermissionsOption>(
-    member.privileges
-  )
+  const { isProjectOwner } = useEditorContext()
+  const role = memberRole(member)
+  const [privileges, setPrivileges] = useState<PermissionsOption>(role)
   const [confirmingOwnershipTransfer, setConfirmingOwnershipTransfer] =
     useState(false)
   const [privilegeChangePending, setPrivilegeChangePending] = useState(false)
@@ -58,8 +64,8 @@ export default function EditMember({
 
   // update the local state if the member's privileges change externally
   useEffect(() => {
-    setPrivileges(member.privileges)
-  }, [member.privileges])
+    setPrivileges(role)
+  }, [role])
 
   const { monitorRequest, setSuccessActionMessage } = useShareProjectContext()
   const { projectId, project, updateProject, features } = useProjectContext()
@@ -70,7 +76,7 @@ export default function EditMember({
   // but show a confirmation button for removing access
   function handlePrivilegeChange(newPrivileges: PermissionsOption) {
     sendMB('collaborator-role-change', {
-      previousMode: member.privileges,
+      previousMode: role,
       newMode: newPrivileges,
       ownerId: user.id,
     })
@@ -112,6 +118,7 @@ export default function EditMember({
         }
       )
     } else if (
+      newPrivileges === 'admin' ||
       newPrivileges === 'readAndWrite' ||
       newPrivileges === 'review' ||
       newPrivileges === 'readOnly'
@@ -126,7 +133,14 @@ export default function EditMember({
             members?.map(
               (item): ProjectMember =>
                 item._id === member._id
-                  ? { ...item, privileges: newPrivileges }
+                  ? {
+                      ...item,
+                      privileges:
+                        newPrivileges === 'admin'
+                          ? 'readAndWrite'
+                          : newPrivileges,
+                      projectAdmin: newPrivileges === 'admin',
+                    }
                   : item
             ) || [],
         })
@@ -141,14 +155,14 @@ export default function EditMember({
         member={member}
         cancel={() => {
           setConfirmingOwnershipTransfer(false)
-          setPrivileges(member.privileges)
+          setPrivileges(role)
         }}
       />
     )
   }
 
   const confirmRemoval =
-    privileges !== member.privileges && privilegeChangePending
+    privileges !== role && privilegeChangePending
 
   const getDropdownLabel = () => {
     if (hasBeenDowngraded) {
@@ -157,6 +171,8 @@ export default function EditMember({
     switch (privileges) {
       case 'owner':
         return t('make_owner')
+      case 'admin':
+        return t('admin_role')
       case 'readAndWrite':
         return t('editor')
       case 'review':
@@ -268,14 +284,25 @@ export default function EditMember({
             </OLDropdownToggle>
           </div>
           <OLDropdownMenu>
+            {isProjectOwner && (
+              <DropdownMenuItem
+                as="button"
+                eventKey="owner"
+                leadingIcon={<MaterialIcon type="person_edit" unfilled />}
+                active={privileges === 'owner'}
+                trailingIcon={privileges === 'owner' ? 'check' : undefined}
+              >
+                {t('make_owner')}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               as="button"
-              eventKey="owner"
+              eventKey="admin"
               leadingIcon={<MaterialIcon type="person_edit" unfilled />}
-              active={privileges === 'owner'}
-              trailingIcon={privileges === 'owner' ? 'check' : undefined}
+              active={privileges === 'admin'}
+              trailingIcon={privileges === 'admin' ? 'check' : undefined}
             >
-              {t('make_owner')}
+              {t('admin_role')}
             </DropdownMenuItem>
             <DropdownMenuItem
               as="button"
@@ -332,7 +359,7 @@ export default function EditMember({
             }}
           >
             <ChangePrivilegesActions
-              handleReset={() => setPrivileges(member.privileges)}
+              handleReset={() => setPrivileges(role)}
             />
           </form>
         )}
@@ -423,7 +450,7 @@ export default function EditMember({
 
           {confirmRemoval && (
             <ChangePrivilegesActions
-              handleReset={() => setPrivileges(member.privileges)}
+              handleReset={() => setPrivileges(role)}
             />
           )}
         </OLCol>
@@ -447,25 +474,23 @@ function SelectPrivilege({
 }: SelectPrivilegeProps) {
   const { t } = useTranslation()
   const { features } = useProjectContext()
+  const { isProjectOwner } = useEditorContext()
 
-  const privileges = useMemo(
-    (): Privilege[] =>
-      features.trackChangesVisible
-        ? [
-            { key: 'owner', label: t('make_owner') },
-            { key: 'readAndWrite', label: t('editor') },
-            { key: 'review', label: t('reviewer') },
-            { key: 'readOnly', label: t('viewer') },
-            { key: 'removeAccess', label: t('remove_access') },
-          ]
-        : [
-            { key: 'owner', label: t('make_owner') },
-            { key: 'readAndWrite', label: t('editor') },
-            { key: 'readOnly', label: t('viewer') },
-            { key: 'removeAccess', label: t('remove_access') },
-          ],
-    [features.trackChangesVisible, t]
-  )
+  const privileges = useMemo((): Privilege[] => {
+    const options: Privilege[] = [
+      { key: 'owner', label: t('make_owner') },
+      { key: 'admin', label: t('admin_role') },
+      { key: 'readAndWrite', label: t('editor') },
+      { key: 'review', label: t('reviewer') },
+      { key: 'readOnly', label: t('viewer') },
+      { key: 'removeAccess', label: t('remove_access') },
+    ]
+    return options.filter(
+      ({ key }) =>
+        (key !== 'owner' || isProjectOwner) &&
+        (key !== 'review' || features.trackChangesVisible)
+    )
+  }, [features.trackChangesVisible, isProjectOwner, t])
 
   const downgradedPseudoPrivilege: Privilege = {
     key: 'downgraded',

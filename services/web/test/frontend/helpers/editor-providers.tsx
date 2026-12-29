@@ -324,6 +324,7 @@ export function makeEditorProvider({
   const EditorProvider: FC<PropsWithChildren> = ({ children }) => {
     const value = {
       isProjectOwner,
+      canShareProject: isProjectOwner,
       renameProject,
       isPendingEditor: false,
       hasSuggestionsLeft,

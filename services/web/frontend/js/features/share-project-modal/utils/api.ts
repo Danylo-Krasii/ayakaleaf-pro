@@ -40,7 +40,7 @@ export function updateSharingLink(
 export function sendInviteParams(
   projectId: string,
   email: string,
-  privileges: PermissionsLevel
+  privileges: PermissionsLevel | 'admin'
 ) {
   return [
     `/project/${projectId}/invite`,
@@ -61,6 +61,12 @@ export function resendInvite(projectId: string, invite: ProjectMember) {
   return postJSON(`/project/${projectId}/invite/${invite._id}/resend`)
 }
 
+export function getInviteLink(projectId: string, invite: ProjectMember) {
+  return getJSON<{ link: string }>(
+    `/project/${projectId}/invite/${invite._id}/link`
+  )
+}
+
 export function revokeInvite(projectId: string, invite: ProjectMember) {
   return deleteJSON(`/project/${projectId}/invite/${invite._id}`)
 }
@@ -68,7 +74,7 @@ export function revokeInvite(projectId: string, invite: ProjectMember) {
 export function updateMember(
   projectId: string,
   member: ProjectMember,
-  data: { privilegeLevel: PermissionsLevel }
+  data: { privilegeLevel: PermissionsLevel | 'admin' }
 ) {
   return putJSON(`/project/${projectId}/users/${member._id}`, {
     body: data,
