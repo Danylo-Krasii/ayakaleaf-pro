@@ -5,7 +5,7 @@ import ToolbarDatetime from './toolbar-datetime'
 import ToolbarFileInfo from './toolbar-file-info'
 import ToolbarDiffMode from './toolbar-diff-mode'
 import ToolbarRestoreFileButton from './toolbar-restore-file-button'
-import { isFileRemoved } from '../../../utils/file-diff'
+import { isFileChanged, isFileRemoved } from '../../../utils/file-diff'
 import ToolbarRestoreFileToVersionButton from './toolbar-restore-file-to-version-button'
 import { useFeatureFlag } from '@/shared/context/split-test-context'
 import { useHistoryContext } from '../../../context/history-context'
@@ -31,7 +31,12 @@ export default function Toolbar({
     hasRestoreFileToVersion &&
     selection.selectedFile &&
     write &&
-    !isCurrentVersion
+    !isCurrentVersion &&
+    !(
+      selection.clicked != null &&
+      isFileChanged(selection.selectedFile) &&
+      selection.selectedFile.operation === 'added'
+    )
 
   const showRestoreFileButton =
     diffMode === 'file' &&

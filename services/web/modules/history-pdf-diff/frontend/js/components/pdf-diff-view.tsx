@@ -8,8 +8,11 @@ import {
   comparePdfs,
   NoPdfError,
   PdfComparison,
+  Side,
   Versions,
 } from '../utils/compare-pdfs'
+import type { Title } from '../utils/export-pdf'
+import type { PdfCache } from '../utils/pdf-cache'
 import PdfStrip from './pdf-strip'
 
 const COLUMN_PADDING = 8
@@ -22,25 +25,37 @@ type State = {
   error?: unknown
 }
 
+type PdfDiffViewProps = Versions & {
+  cache: PdfCache
+  titles: Record<Side, Title>
+  fileName: string
+}
+
 export default function PdfDiffView({
   projectId,
   fromV,
   toV,
   only,
-}: Versions) {
+  cache,
+  titles,
+  fileName,
+}: PdfDiffViewProps) {
   const { t } = useTranslation()
   const [{ step, comparison, error }, setState] = useState<State>({
     step: 'compiling',
   })
   const [attempt, setAttempt] = useState(0)
   const [columnWidth, setColumnWidth] = useState(0)
+  const [download, setDownload] = useState<'idle' | 'running' | 'failed'>(
+    'idle'
+  )
   const scrollerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const abortController = new AbortController()
     const { signal } = abortController
     setState({ step: 'compiling' })
-    comparePdfs({ projectId, fromV, toV, only }, signal, () =>
+    comparePdfs({ projectId, fromV, toV, only }, cache, signal, () =>
       setState({ step: 'comparing' })
     )
       .then(comparison => {
@@ -52,7 +67,7 @@ export default function PdfDiffView({
         setState({ step: 'done', error })
       })
     return () => abortController.abort()
-  }, [projectId, fromV, toV, only, attempt])
+  }, [projectId, fromV, toV, only, cache, attempt])
 
   useEffect(() => {
     const scroller = scrollerRef.current
@@ -133,36 +148,61 @@ export default function PdfDiffView({
     if (top != null) scroller.scrollTo({ top })
   }
 
+  const handleDownload = async () => {
+    setDownload('running')
+    try {
+      const { exportPdf } = await import('../utils/export-pdf')
+      const url = URL.createObjectURL(await exportPdf(comparison, titles))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = fileName
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      setDownload('idle')
+    } catch (error) {
+      captureException(error as Error)
+      setDownload('failed')
+    }
+  }
+
   return (
     <div className="history-pdf-diff">
       <div className="history-pdf-diff-header">
         {comparison.hasOldPaper ? (
-          <>
-            <strong>{t('old_version')}</strong>
-            <span title={t('underlined_numbers_only_renumbered')}>
-              {t('n_changed_places', { count: changes.length })}{' '}
-              <OLButton
-                size="sm"
-                variant="secondary"
-                disabled={!changes.length}
-                onClick={() => goToChange(-1)}
-              >
-                {t('previous_change')}
-              </OLButton>{' '}
-              <OLButton
-                size="sm"
-                variant="secondary"
-                disabled={!changes.length}
-                onClick={() => goToChange(1)}
-              >
-                {t('next_change')}
-              </OLButton>
-            </span>
-            <strong>{t('new_version')}</strong>
-          </>
+          <span title={t('underlined_numbers_only_renumbered')}>
+            {t('n_changed_places', { count: changes.length })}{' '}
+            <OLButton
+              size="sm"
+              variant="secondary"
+              disabled={!changes.length}
+              onClick={() => goToChange(-1)}
+            >
+              {t('previous_change')}
+            </OLButton>{' '}
+            <OLButton
+              size="sm"
+              variant="secondary"
+              disabled={!changes.length}
+              onClick={() => goToChange(1)}
+            >
+              {t('next_change')}
+            </OLButton>
+          </span>
         ) : (
           <span>{t('old_version_has_no_paper')}</span>
         )}
+        {download === 'failed' && (
+          <span role="alert">{t('something_went_wrong_server')}</span>
+        )}
+        <OLButton
+          size="sm"
+          variant="secondary"
+          isLoading={download === 'running'}
+          loadingLabel={t('download_pdf')}
+          onClick={handleDownload}
+        >
+          {t('download_pdf')}
+        </OLButton>
       </div>
       <div className="history-pdf-diff-scroller" ref={scrollerRef}>
         {columnWidth > 0 &&

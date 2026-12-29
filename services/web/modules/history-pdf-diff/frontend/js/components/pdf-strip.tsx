@@ -28,6 +28,7 @@ function PdfChunk({ page, chunk, left, width, scale }: PdfChunkProps) {
         task = undefined
         if (!entries[entries.length - 1].isIntersecting) {
           canvas.width = canvas.height = 0
+          page.cleanup()
           return
         }
         canvas.width = Math.ceil(width * pixelScale)

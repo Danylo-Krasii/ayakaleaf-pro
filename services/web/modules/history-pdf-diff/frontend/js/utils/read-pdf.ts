@@ -22,6 +22,7 @@ export interface Token extends PageToken {
 }
 
 export type PdfContent = {
+  doc: PDFDocumentProxy | null
   pages: PDFPageProxy[]
   bands: Band[]
   tokens: Token[]
@@ -393,6 +394,7 @@ export async function readPdf(
       width: viewport.width,
       height: viewport.height,
     })
+    page.cleanup()
     const found = findBands(pixels, pictures, number - 1)
     left = Math.min(left, found.left)
     right = Math.max(right, found.right)
@@ -429,5 +431,5 @@ export async function readPdf(
     tokens.push(...pageTokens)
     bands.push(...content.bands)
   }
-  return { pages, bands: widenBands(bands), tokens, left, right }
+  return { doc, pages, bands: widenBands(bands), tokens, left, right }
 }

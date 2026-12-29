@@ -2,8 +2,12 @@ import classnames from 'classnames'
 import { HistoryContextValue } from '../../context/types/history-context-value'
 import { UpdateRange } from '../../services/types/update'
 import { ReactNode, MouseEvent } from 'react'
-import { ItemSelectionState } from '../../utils/history-details'
-import { toggleCompared } from '../../utils/compared'
+import {
+  ItemSelectionState,
+  updateRangeForUpdate,
+} from '../../utils/history-details'
+import { selectVersion, toggleCompared } from '../../utils/compared'
+import { useHistoryContext } from '../../context/history-context'
 
 type HistoryVersionDetailsProps = {
   children: ReactNode
@@ -20,6 +24,8 @@ function HistoryVersionDetails({
   selectable,
   setSelection,
 }: HistoryVersionDetailsProps) {
+  const { updatesInfo } = useHistoryContext()
+
   const handleSelect = (e: MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement
     if (
@@ -29,12 +35,11 @@ function HistoryVersionDetails({
       setSelection(selection =>
         selection.compared
           ? toggleCompared(selection, updateRange)
-          : {
+          : selectVersion(
+              selection,
               updateRange,
-              comparing: false,
-              files: [],
-              previouslySelectedPathname: selection.previouslySelectedPathname,
-            }
+              updateRangeForUpdate(updatesInfo.updates[0])
+            )
       )
     }
   }

@@ -36,3 +36,29 @@ export function toggleCompared(selection: Selection, range: UpdateRange) {
       : [...compared.slice(0, 1), range]
   )
 }
+
+export function selectVersion(
+  selection: Selection,
+  range: UpdateRange,
+  newest: UpdateRange
+): Selection {
+  if (range.toV >= newest.toV) {
+    return {
+      updateRange: range,
+      comparing: false,
+      files: [],
+      previouslySelectedPathname: selection.previouslySelectedPathname,
+    }
+  }
+  return {
+    ...setCompared(selection, [range, newest]),
+    compared: undefined,
+    clicked: range.fromV,
+  }
+}
+
+export const viewedVersion = ({ updateRange, clicked }: Selection) =>
+  updateRange &&
+  (clicked == null
+    ? { version: updateRange.toV, timestamp: updateRange.toVTimestamp }
+    : { version: updateRange.fromV, timestamp: updateRange.fromVTimestamp })

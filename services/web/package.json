@@ -398,6 +398,7 @@
     "onnxruntime-web": "1.26.0",
     "p-reflect": "^3.1.0",
     "path-browserify": "^1.0.1",
+    "pdf-lib": "1.17.1",
     "pdfjs-dist": "5.1.91",
     "pirates": "^4.0.1",
     "postcss": "^8.4.31",

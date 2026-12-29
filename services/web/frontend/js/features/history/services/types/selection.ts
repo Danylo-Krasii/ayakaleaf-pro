@@ -1,5 +1,5 @@
 import { FileDiff, FileUnchanged } from './file'
-import { UpdateRange } from './update'
+import { UpdateRange, Version } from './update'
 import { Nullable } from '../../../../../../types/utils'
 
 export interface Selection {
@@ -7,6 +7,7 @@ export interface Selection {
   comparing: boolean
   ticked?: UpdateRange[]
   compared?: UpdateRange[]
+  clicked?: Version
   files: FileDiff[]
   isPaperChanged?: boolean
   selectedFile?: FileDiff

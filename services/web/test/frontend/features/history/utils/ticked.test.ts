@@ -41,10 +41,12 @@ describe('ticked changes', function () {
       ...start,
       updateRange: range(3, 5),
       files: [file],
+      isPaperChanged: true,
       selectedFile: file,
     }
     const ticked = toggleTicked(open, range(3, 5))
     expect(ticked.files).to.deep.equal([file])
+    expect(ticked.isPaperChanged).to.equal(true)
     expect(ticked.selectedFile).to.equal(file)
     expect(toggleTicked(ticked, range(3, 5)).files).to.deep.equal([file])
     expect(toggleTicked(ticked, range(8, 9)).files).to.deep.equal([])

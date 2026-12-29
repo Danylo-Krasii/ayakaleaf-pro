@@ -1,6 +1,7 @@
 import { useLayoutContext } from '../../../../shared/context/layout-context'
 import { restoreFileToVersion } from '../../services/api'
 import { isFileRemoved } from '../../utils/file-diff'
+import { viewedVersion } from '../../utils/compared'
 import { useHistoryContext } from '../history-context'
 import type { HistoryContextValue } from '../types/history-context-value'
 import { useErrorBoundary } from 'react-error-boundary'
@@ -77,8 +78,11 @@ export function useRestoreSelectedFile() {
         const file = files.find(file => file.pathname === selectedFile.pathname)
 
         if (file) {
-          const deletedAtV = isFileRemoved(file) ? file.deletedAtV : undefined
-          const toVersion = deletedAtV ?? selection.updateRange?.toV
+          const deletedAtV =
+            isFileRemoved(file) && selection.clicked == null
+              ? file.deletedAtV
+              : undefined
+          const toVersion = deletedAtV ?? viewedVersion(selection)?.version
           if (!toVersion) {
             return
           }

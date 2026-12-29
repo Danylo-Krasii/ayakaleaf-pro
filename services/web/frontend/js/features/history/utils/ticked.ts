@@ -26,7 +26,12 @@ export function toggleTicked(
 
 export const withLoadedFiles = (selection: Selection, next: Selection) =>
   showsSameChanges(selection, next)
-    ? { ...next, files: selection.files, selectedFile: selection.selectedFile }
+    ? {
+        ...next,
+        files: selection.files,
+        isPaperChanged: selection.isPaperChanged,
+        selectedFile: selection.selectedFile,
+      }
     : next
 
 const showsSameChanges = (a: Selection, b: Selection) =>

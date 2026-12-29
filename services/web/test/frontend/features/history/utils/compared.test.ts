@@ -1,8 +1,10 @@
 import { expect } from 'chai'
 import {
   isCompared,
+  selectVersion,
   setCompared,
   toggleCompared,
+  viewedVersion,
 } from '../../../../../frontend/js/features/history/utils/compared'
 import { isVersionSelected } from '../../../../../frontend/js/features/history/utils/history-details'
 import { Selection } from '../../../../../frontend/js/features/history/services/types/selection'
@@ -68,5 +70,30 @@ describe('compared versions', function () {
     expect(selection.compared).to.deep.equal([])
     expect(selection.updateRange).to.deep.equal(newest)
     expect(selection.comparing).to.equal(false)
+  })
+
+  it('compares a clicked version with the newest one', function () {
+    const selection = selectVersion(viewed, range(3, 5), newest)
+    expect(selection.updateRange).to.include({ fromV: 5, toV: 9 })
+    expect(selection.compared).to.equal(undefined)
+    expect(viewedVersion(selection)).to.deep.equal({
+      version: 5,
+      timestamp: 50,
+    })
+    expect(isVersionSelected(selection, 3, 5)).to.equal('selected')
+    expect(isVersionSelected(selection, 5, 8)).to.equal('aboveSelected')
+    expect(isVersionSelected(selection, 1, 3)).to.equal('belowSelected')
+  })
+
+  it('shows the own change of the newest version', function () {
+    const selection = selectVersion(
+      selectVersion(viewed, range(3, 5), newest),
+      newest,
+      newest
+    )
+    expect(selection.updateRange).to.deep.equal(newest)
+    expect(selection.comparing).to.equal(false)
+    expect(viewedVersion(selection)?.version).to.equal(9)
+    expect(isVersionSelected(selection, 8, 9)).to.equal('selected')
   })
 })

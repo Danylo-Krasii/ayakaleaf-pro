@@ -5,6 +5,7 @@ import withErrorBoundary from '@/infrastructure/error-boundary'
 import { RestoreFileConfirmModal } from '../modals/restore-file-confirm-modal'
 import { useState } from 'react'
 import { RestoreFileErrorModal } from '../modals/restore-file-error-modal'
+import { viewedVersion } from '@/features/history/utils/compared'
 import { useRestoreSelectedFile } from '@/features/history/context/hooks/use-restore-selected-file'
 
 type ToolbarRevertingFileButtonProps = {
@@ -18,7 +19,9 @@ function ToolbarRestoreFileToVersionButton({
   const { restoreSelectedFile, isLoading } = useRestoreSelectedFile()
   const [showConfirmModal, setShowConfirmModal] = useState(false)
 
-  if (!selection.updateRange || !selection.selectedFile) {
+  const viewed = viewedVersion(selection)
+
+  if (!viewed || !selection.selectedFile) {
     return null
   }
 
@@ -26,7 +29,7 @@ function ToolbarRestoreFileToVersionButton({
     <>
       <RestoreFileConfirmModal
         show={showConfirmModal}
-        timestamp={selection.updateRange.toVTimestamp}
+        timestamp={viewed.timestamp}
         onConfirm={() => {
           setShowConfirmModal(false)
           restoreSelectedFile(selection)

@@ -1,5 +1,8 @@
 import { countBy, maxBy } from 'lodash'
-import type { PDFPageProxy } from 'pdfjs-dist/types/src/display/api'
+import type {
+  PDFDocumentProxy,
+  PDFPageProxy,
+} from 'pdfjs-dist/types/src/display/api'
 import {
   PDFJS,
   loadPdfDocumentFromUrl,
@@ -14,6 +17,8 @@ import {
   pairInGaps,
   PICTURE_KEY,
 } from './compare-tokens'
+import type { Row } from './find-breaks'
+import type { PdfCache, ReadPdf } from './pdf-cache'
 import { Chunk, placeBands, toChunks } from './place-bands'
 import { Box, PdfContent, readPdf, Token } from './read-pdf'
 
@@ -28,7 +33,13 @@ export type Versions = {
 
 export type Mark = Box & { kind: 'text' | 'number' | 'picture' }
 
-export type Strip = { pages: PDFPageProxy[]; chunks: Chunk[]; marks: Mark[] }
+export type Strip = {
+  doc: PDFDocumentProxy | null
+  pages: PDFPageProxy[]
+  chunks: Chunk[]
+  marks: Mark[]
+  rows: Row[]
+}
 
 export type PdfComparison = {
   before: Strip
@@ -40,6 +51,7 @@ export type PdfComparison = {
 }
 
 const NO_PAPER: PdfContent = {
+  doc: null,
   pages: [],
   bands: [],
   tokens: [],
@@ -85,32 +97,43 @@ async function compile(
 async function readPdfFile(
   pdfFile: PDFFile,
   signal: AbortSignal
-) {
+): Promise<ReadPdf> {
+  const abortController = new AbortController()
   const port = new Worker(
     /* webpackChunkName: "pdf-worker" */
     new URL('pdfjs-dist/build/pdf.worker.mjs', import.meta.url)
   )
-  signal.addEventListener('abort', () => port.terminate())
+  const close = () => {
+    abortController.abort()
+    port.terminate()
+  }
+  signal.addEventListener('abort', close)
   const worker = new PDFJS.PDFWorker({ port: port as never })
 
   const url = new URL(pdfFile.url, window.location.origin).href
-  const abortController = new AbortController()
-  signal.addEventListener('abort', () => abortController.abort())
-  return await new Promise<PdfContent>((resolve, reject) => {
-    const range = createTransport({
-      url,
-      pdfFile,
-      abortController,
-      handleFetchError: reject,
+  try {
+    const content = await new Promise<PdfContent>((resolve, reject) => {
+      const range = createTransport({
+        url,
+        pdfFile,
+        abortController,
+        handleFetchError: reject,
+      })
+      loadPdfDocumentFromUrl(url, {
+        range,
+        rangeChunkSize: RANGE_CHUNK_SIZE,
+        worker,
+      })
+        .promise.then(doc => readPdf(doc, signal))
+        .then(resolve, reject)
     })
-    loadPdfDocumentFromUrl(url, {
-      range,
-      rangeChunkSize: RANGE_CHUNK_SIZE,
-      worker,
-    })
-      .promise.then(doc => readPdf(doc, signal))
-      .then(resolve, reject)
-  })
+    return { content, close }
+  } catch (error) {
+    close()
+    throw error
+  } finally {
+    signal.removeEventListener('abort', close)
+  }
 }
 
 export function samePicture(a: ImageData, b: ImageData) {
@@ -164,7 +187,7 @@ const isListNumber = (tokens: Token[], index: number) =>
   tokens[index - 1]?.boxes.at(-1)?.band !== tokens[index].boxes[0].band
 
 function toStrip(
-  { pages, bands, tokens }: PdfContent,
+  { doc, pages, bands, tokens }: PdfContent,
   positions: number[],
   changed: number[],
   renumbered: Set<number>
@@ -193,22 +216,40 @@ function toStrip(
       }
     }
   }
-  return { pages, chunks: toChunks(bands, positions), marks }
+  return {
+    doc,
+    pages,
+    chunks: toChunks(bands, positions),
+    marks,
+    rows: bands.map(({ top, bottom }, index) => ({
+      top: positions[index],
+      bottom: positions[index] + bottom - top,
+    })),
+  }
 }
 
 export async function comparePdfs(
   versions: Versions,
+  cache: PdfCache,
   signal: AbortSignal,
   onCompiled: () => void
 ): Promise<PdfComparison> {
-  const files = [
-    await compile(versions, 'before', signal),
-    await compile(versions, 'after', signal),
-  ]
-  onCompiled()
-
+  let lastCompile: Promise<unknown> = Promise.resolve()
   const contents = await Promise.all(
-    files.map(file => (file ? readPdfFile(file, signal) : NO_PAPER))
+    (['before', 'after'] as const).map(async side => {
+      const known = cache.get(versions, side)
+      if (known) return known
+
+      const compiling = lastCompile.then(() => compile(versions, side, signal))
+      lastCompile = compiling
+      const file = await compiling
+      if (lastCompile === compiling) onCompiled()
+      if (!file) return NO_PAPER
+
+      const pdf = await readPdfFile(file, signal)
+      cache.add(versions, side, pdf)
+      return pdf.content
+    })
   )
   const [before, after] = contents
   const [beforeKeys, afterKeys] = toKeys(contents)
@@ -248,7 +289,7 @@ export async function comparePdfs(
   const oldNumbers = new Set(renumbered.map(pair => pair[0]))
   const newNumbers = new Set(renumbered.map(pair => pair[1]))
   const left = Math.min(before.left, after.left)
-  const hasOldPaper = files[0] !== null
+  const hasOldPaper = before.doc !== null
   return {
     before: toStrip(
       before,

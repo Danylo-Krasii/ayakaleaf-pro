@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import Toolbar from './toolbar/toolbar'
 import Main from './main'
 import LoadingSpinner from '../../../../shared/components/loading-spinner'
-import Notification from '@/shared/components/notification'
 import OLButton from '@/shared/components/ol/ol-button'
 import { Diff, DocDiffResponse } from '../../services/types/doc'
 import { FileChanged, FileDiff } from '../../services/types/file'
@@ -15,6 +14,10 @@ import { onlyTickedParam } from '../../utils/ticked'
 import { useErrorBoundary } from 'react-error-boundary'
 import useAsync from '../../../../shared/hooks/use-async'
 import { useTranslation } from 'react-i18next'
+import { useProjectContext } from '@/shared/context/project-context'
+import { formatTime } from '../../../utils/format-date'
+import { getUpdateForVersion } from '../../utils/history-details'
+import { PdfCache } from '@modules/history-pdf-diff/frontend/js/utils/pdf-cache'
 
 const PdfDiffView = lazy(
   () =>
@@ -29,12 +32,21 @@ function DiffView() {
   const { isLoading, data, runAsync } = useAsync<FileDocDiff[]>()
   const { t } = useTranslation()
   const { updateRange, selectedFile, files, isPaperChanged } = selection
-  const [forcedRange, setForcedRange] = useState<typeof updateRange>(null)
   const only = onlyTickedParam(selection)
+  const { name: projectName } = useProjectContext()
+  const [pdfCache] = useState(() => new PdfCache())
+  const [startedPdfs, setStartedPdfs] = useState('')
+  const hasUpdates = updatesInfo.updates.length > 0
   const { showBoundary } = useErrorBoundary()
 
   const isCurrentVersion =
-    !!updateRange && updatesInfo.updates[0].toV === updateRange.toV
+    !!updateRange &&
+    selection.clicked == null &&
+    updatesInfo.updates[0].toV === updateRange.toV
+
+  useEffect(() => {
+    if (hasUpdates) return () => pdfCache.clear()
+  }, [hasUpdates, pdfCache])
 
   const shownFiles = useMemo((): FileDiff[] => {
     if (diffMode === 'project') {
@@ -118,6 +130,58 @@ function DiffView() {
     }
   }, [data, diffMode, t])
 
+  const describe = (version: number) => {
+    const update = getUpdateForVersion(version, updatesInfo.updates)
+    if (!update) return ''
+    const { end_ts: time, origin } = update.meta
+    const message = origin?.kind === 'git-commit' ? ` · ${origin.message}` : ''
+    return formatTime(time, 'Do MMMM YYYY, h:mm a') + message
+  }
+
+  const renderPdfs = () => {
+    if (!updateRange || !files.length) return <LoadingSpinner />
+
+    const { fromV, toV } = updateRange
+    const versions = { projectId, fromV, toV, only }
+    const pdfs = [fromV, toV, only].join()
+    const titles = {
+      before: {
+        name: t('old_version'),
+        details: only ? t('without_the_ticked_changes') : describe(fromV),
+      },
+      after: { name: t('new_version'), details: describe(toV) },
+    }
+
+    return (
+      <div className="history-pdf-view">
+        <div className="history-pdf-titles">
+          {[titles.before, titles.after].map(({ name, details }) => (
+            <div key={name} title={details}>
+              <strong>{name}</strong> {details}
+            </div>
+          ))}
+        </div>
+        {startedPdfs === pdfs || pdfCache.hasBoth(versions) ? (
+          <Suspense fallback={<LoadingSpinner />}>
+            <PdfDiffView
+              {...versions}
+              cache={pdfCache}
+              titles={titles}
+              fileName={`${projectName} ${formatTime(updateRange.fromVTimestamp, 'YYYY-MM-DD')} - ${formatTime(updateRange.toVTimestamp, 'YYYY-MM-DD')}.pdf`}
+            />
+          </Suspense>
+        ) : (
+          <div className="history-pdf-start">
+            {!isPaperChanged && <p>{t('no_file_of_the_paper_changed')}</p>}
+            <OLButton onClick={() => setStartedPdfs(pdfs)}>
+              {isPaperChanged ? t('compare_pdfs') : t('compare_anyway')}
+            </OLButton>
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="doc-panel">
       <div className="history-header toolbar-container">
@@ -129,35 +193,7 @@ function DiffView() {
       </div>
       <div className="doc-container">
         {diffMode === 'pdf' ? (
-          !updateRange || !files.length ? (
-            <LoadingSpinner />
-          ) : !isPaperChanged && forcedRange !== updateRange ? (
-            <div className="history-content">
-              <div className="notification-list">
-                <Notification
-                  type="info"
-                  content={t('no_file_of_the_paper_changed')}
-                  action={
-                    <OLButton
-                      variant="secondary"
-                      onClick={() => setForcedRange(updateRange)}
-                    >
-                      {t('compare_anyway')}
-                    </OLButton>
-                  }
-                />
-              </div>
-            </div>
-          ) : (
-            <Suspense fallback={<LoadingSpinner />}>
-              <PdfDiffView
-                projectId={projectId}
-                fromV={updateRange.fromV}
-                toV={updateRange.toV}
-                only={only}
-              />
-            </Suspense>
-          )
+          renderPdfs()
         ) : (
           <Main diff={diff} isLoading={isLoading || loadingFileDiffs} />
         )}

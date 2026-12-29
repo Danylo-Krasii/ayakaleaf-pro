@@ -63,6 +63,12 @@ export function isVersionSelected(
     return isTicked(selection, args[0]) ? 'selected' : null
   }
 
+  if (selection.clicked != null) {
+    const [fromV] = args
+    if (fromV === selection.clicked) return 'selected'
+    return fromV > selection.clicked ? 'aboveSelected' : 'belowSelected'
+  }
+
   if (selection.updateRange) {
     let [fromV, toV] = args
     toV = toV ?? fromV
