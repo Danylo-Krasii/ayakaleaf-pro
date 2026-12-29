@@ -31,7 +31,6 @@ import {
 import { Selection } from '../services/types/selection'
 import { useErrorBoundary } from 'react-error-boundary'
 import { getUpdateForVersion } from '../utils/history-details'
-import { onlyTickedParam } from '../utils/ticked'
 import {
   followRenames,
   IsShown,
@@ -305,8 +304,6 @@ function useHistory() {
   const { fromV, toV } = updateRange || {}
   const { updates, atEnd } = updatesInfo
 
-  const only = onlyTickedParam(selection)
-
   const updateForToV =
     toV === undefined ? undefined : getUpdateForVersion(toV, updates)
 
@@ -321,7 +318,7 @@ function useHistory() {
     let abortController: AbortController | null = new AbortController()
     setLoadingFileDiffs(true)
 
-    diffFiles(projectId, fromV, toV, only, abortController.signal)
+    diffFiles(projectId, fromV, toV, abortController.signal)
       .then(({ diff }) => {
         const files = selectFiles(diff, isShown)
         const isPaperChanged = diff.some(
@@ -368,7 +365,6 @@ function useHistory() {
     projectId,
     fromV,
     toV,
-    only,
     isShown,
     isInPaper,
     updateForToV,

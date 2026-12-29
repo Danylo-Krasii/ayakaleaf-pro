@@ -10,17 +10,10 @@ export class ConsistencyError extends OError {}
  */
 export const _mocks = {}
 
-export function isInRanges(version, ranges) {
-  return ranges.some(([from, to]) => from <= version && version < to)
-}
-
-export function buildDiff(initialContent, updates, onlyRanges) {
+export function buildDiff(initialContent, updates) {
   let diff = [{ u: initialContent }]
   for (const update of updates) {
     diff = applyUpdateToDiff(diff, update)
-    if (onlyRanges && !isInRanges(update.v, onlyRanges)) {
-      diff = _hideUpdate(diff, update)
-    }
   }
   diff = compressDiff(diff)
   return _joinRestoredText(diff)
@@ -40,13 +33,6 @@ function _joinRestoredText(diff) {
     const inserted = run.map(part => part.i ?? '').join('')
     const deleted = run.map(part => part.d ?? '').join('')
     return inserted !== '' && inserted === deleted ? [{ u: inserted }] : run
-  })
-}
-
-function _hideUpdate(diff, update) {
-  return diff.flatMap(part => {
-    if (part.meta == null || part.meta !== update.meta) return part
-    return part.i != null ? { u: part.i } : []
   })
 }
 

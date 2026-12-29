@@ -5,7 +5,6 @@ import { Nullable } from '../../../../../../types/utils'
 export interface Selection {
   updateRange: UpdateRange | null
   comparing: boolean
-  ticked?: UpdateRange[]
   compared?: UpdateRange[]
   clicked?: Version
   files: FileDiff[]

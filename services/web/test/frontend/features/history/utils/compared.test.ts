@@ -21,6 +21,7 @@ const viewed: Selection = {
   updateRange: newest,
   comparing: false,
   files: [file],
+  isPaperChanged: true,
   selectedFile: file,
   previouslySelectedPathname: 'main.tex',
 }
@@ -30,6 +31,7 @@ describe('compared versions', function () {
     const start = setCompared(viewed, [newest])
     expect(start.comparing).to.equal(false)
     expect(start.files).to.deep.equal([file])
+    expect(start.isPaperChanged).to.equal(true)
     expect(start.selectedFile).to.equal(file)
   })
 

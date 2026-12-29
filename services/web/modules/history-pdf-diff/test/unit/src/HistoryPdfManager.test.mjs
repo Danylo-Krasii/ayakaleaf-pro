@@ -24,25 +24,6 @@ describe('HistoryPdfManager', function () {
         },
       },
     }
-    ctx.fetchJson = vi.fn(async url =>
-      url.pathname.endsWith('/filetree/diff')
-        ? {
-            diff: [
-              { pathname: 'main.tex', operation: 'edited' },
-              { pathname: 'gone.tex', operation: 'removed' },
-              { pathname: 'new.tex', operation: 'added' },
-              { pathname: 'figure.png', operation: 'added' },
-            ],
-          }
-        : {
-            diff: [
-              { u: '\\documentclass{article}' },
-              { d: 'old' },
-              { i: 'new' },
-              { u: ' other' },
-            ],
-          }
-    )
     ctx.results = [
       {
         status: 'success',
@@ -62,10 +43,8 @@ describe('HistoryPdfManager', function () {
     })
     ctx.stopCompile = vi.fn(async () => {})
     vi.doMock('node:timers/promises', () => ({ setTimeout: async () => {} }))
-    vi.doMock('@overleaf/fetch-utils', () => ({ fetchJson: ctx.fetchJson }))
     vi.doMock('@overleaf/settings', () => ({
       default: {
-        apis: { project_history: { url: 'http://history' } },
         safeCompilers: ['pdflatex', 'xelatex'],
         defaultLatexCompiler: 'pdflatex',
       },
@@ -150,21 +129,6 @@ describe('HistoryPdfManager', function () {
     expect(compile.options.compiler).toBe('xelatex')
     expect(beforeId).toBe(afterId)
     expect(beforeId).toMatch(new RegExp(`^${projectId}-[0-9a-f]{24}$`))
-  })
-
-  it('takes only the ticked changes back', async function (ctx) {
-    await ctx.manager.compileVersion(
-      projectId,
-      userId,
-      'before',
-      { from: 1, to: 9, only: '1-2,8-9' },
-      ctx.signal
-    )
-    expect(ctx.sentFiles()).toEqual({
-      'main.tex': paper('old other'),
-      'gone.tex': 'gone',
-      'figure.png': `blob/history-id/${'a'.repeat(40)}`,
-    })
   })
 
   it('waits while an earlier compile still runs', async function (ctx) {

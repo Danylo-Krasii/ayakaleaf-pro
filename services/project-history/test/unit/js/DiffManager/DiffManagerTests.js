@@ -69,7 +69,6 @@ describe('DiffManager', function () {
           this.pathname,
           this.fromVersion,
           this.toVersion,
-          undefined,
           this.callback
         )
       })
@@ -118,7 +117,6 @@ describe('DiffManager', function () {
           this.pathname,
           this.fromVersion,
           this.toVersion,
-          undefined,
           this.callback
         )
       })

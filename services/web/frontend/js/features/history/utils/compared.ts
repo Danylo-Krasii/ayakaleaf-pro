@@ -1,10 +1,20 @@
 import { sortBy } from 'lodash'
 import { Selection } from '../services/types/selection'
 import { UpdateRange, Version } from '../services/types/update'
-import { withLoadedFiles } from './ticked'
 
 export const isCompared = (selection: Selection, fromV: Version) =>
   Boolean(selection.compared?.some(range => range.fromV === fromV))
+
+const withLoadedFiles = (selection: Selection, next: Selection) =>
+  selection.updateRange?.fromV === next.updateRange?.fromV &&
+  selection.updateRange?.toV === next.updateRange?.toV
+    ? {
+        ...next,
+        files: selection.files,
+        isPaperChanged: selection.isPaperChanged,
+        selectedFile: selection.selectedFile,
+      }
+    : next
 
 export function setCompared(
   selection: Selection,

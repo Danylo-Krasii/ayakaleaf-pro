@@ -16,7 +16,7 @@ It is made at the Department of Mathematical Modelling and Intelligent Computing
 |---|---|
 | Automatic GitHub sync | New commits arrive within 5 minutes, and new text goes to the default branch on GitHub after 10 minutes without typing. One person connects the repository. The others need no GitHub account. |
 | Earlier commits | An import from GitHub brings the last 500 commits into the history, with their dates, authors and messages. The project opens at once, and the commits follow in the background. A project that was imported before this function existed gets them at the next automatic sync. |
-| Click and tick in the history | A click on a version shows everything that changed since then. A tick shows the change of this version only, and several ticks show their changes together, as if they were one change. |
+| Click in the history | A click on a version shows everything that changed from this version to the newest one. |
 | Compare versions | Compare the newest version with an older one, or any two older versions. |
 | Files of the paper | The history lists only the versions that change the text, the bibliography or the figures. "Show changes in" shows one folder or the whole project. |
 | Whole paper | The changes of all files stand in one text. |

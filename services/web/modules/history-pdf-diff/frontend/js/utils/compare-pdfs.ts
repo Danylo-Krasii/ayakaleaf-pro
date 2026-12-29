@@ -28,7 +28,6 @@ export type Versions = {
   projectId: string
   fromV: number
   toV: number
-  only?: string
 }
 
 export type Mark = Box & { kind: 'text' | 'number' | 'picture' }
@@ -73,12 +72,11 @@ export class NoPdfError extends Error {
 const createTransport = generatePdfCachingTransportFactory()
 
 async function compile(
-  { projectId, fromV, toV, only }: Versions,
+  { projectId, fromV, toV }: Versions,
   side: Side,
   signal: AbortSignal
 ): Promise<PDFFile | null> {
   const query = new URLSearchParams({ from: `${fromV}`, to: `${toV}` })
-  if (only) query.set('only', only)
   const response = await fetch(
     `/project/${projectId}/history-pdf/${side}?${query}`,
     { signal }
@@ -237,7 +235,8 @@ export async function comparePdfs(
   let lastCompile: Promise<unknown> = Promise.resolve()
   const contents = await Promise.all(
     (['before', 'after'] as const).map(async side => {
-      const known = cache.get(versions, side)
+      const version = side === 'before' ? versions.fromV : versions.toV
+      const known = cache.get(version)
       if (known) return known
 
       const compiling = lastCompile.then(() => compile(versions, side, signal))
@@ -247,7 +246,7 @@ export async function comparePdfs(
       if (!file) return NO_PAPER
 
       const pdf = await readPdfFile(file, signal)
-      cache.add(versions, side, pdf)
+      cache.add(version, pdf)
       return pdf.content
     })
   )

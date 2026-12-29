@@ -22,10 +22,6 @@ const historyPdfSchema = z.object({
   query: z.object({
     from: z.coerce.number().int().min(0),
     to: z.coerce.number().int().min(0),
-    only: z
-      .string()
-      .regex(/^\d+-\d+(,\d+-\d+)*$/)
-      .optional(),
   }),
 })
 

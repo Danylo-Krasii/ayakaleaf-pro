@@ -35,7 +35,6 @@ export default function PdfDiffView({
   projectId,
   fromV,
   toV,
-  only,
   cache,
   titles,
   fileName,
@@ -55,7 +54,7 @@ export default function PdfDiffView({
     const abortController = new AbortController()
     const { signal } = abortController
     setState({ step: 'compiling' })
-    comparePdfs({ projectId, fromV, toV, only }, cache, signal, () =>
+    comparePdfs({ projectId, fromV, toV }, cache, signal, () =>
       setState({ step: 'comparing' })
     )
       .then(comparison => {
@@ -67,7 +66,7 @@ export default function PdfDiffView({
         setState({ step: 'done', error })
       })
     return () => abortController.abort()
-  }, [projectId, fromV, toV, only, cache, attempt])
+  }, [projectId, fromV, toV, cache, attempt])
 
   useEffect(() => {
     const scroller = scrollerRef.current

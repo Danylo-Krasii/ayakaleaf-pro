@@ -19,7 +19,7 @@ function ToggleSwitch({ labelsOnly, setLabelsOnly }: ToggleSwitchProps) {
     useHistoryContext()
 
   const handleChange = (isLabelsOnly: boolean) => {
-    if (selection.comparing || selection.ticked || selection.compared) {
+    if (selection.comparing || selection.compared) {
       // using the switch toggle should reset the selection when in `compare` mode
       resetSelection()
     } else {

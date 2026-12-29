@@ -7,6 +7,7 @@ import Origin from './origin'
 import HistoryDropdown from './dropdown/history-dropdown'
 import { formatTime, relativeDate } from '../../../utils/format-date'
 import { orderBy } from 'lodash'
+import { useTranslation } from 'react-i18next'
 import { LoadedUpdate } from '../../services/types/update'
 import classNames from 'classnames'
 import {
@@ -24,7 +25,6 @@ import HistoryResyncChange from './history-resync-change'
 import ProjectRestoreChange from './project-restore-change'
 import OLFormCheckbox from '@/shared/components/ol/ol-form-checkbox'
 import { toggleCompared } from '../../utils/compared'
-import { toggleTicked } from '../../utils/ticked'
 
 type HistoryVersionProps = {
   update: LoadedUpdate
@@ -35,8 +35,8 @@ type HistoryVersionProps = {
   faded: boolean
   showDivider: boolean
   selectionState: ItemSelectionState
-  ticked: boolean
-  tickLabel: string
+  isComparing: boolean
+  compared: boolean
   setSelection: HistoryContextValue['setSelection']
   dropdownOpen: boolean
   dropdownActive: boolean
@@ -55,8 +55,8 @@ function HistoryVersion({
   faded,
   showDivider,
   selectionState,
-  ticked,
-  tickLabel,
+  isComparing,
+  compared,
   setSelection,
   dropdownOpen,
   dropdownActive,
@@ -65,6 +65,7 @@ function HistoryVersion({
   setActiveDropdownItem,
   closeDropdownForItem,
 }: HistoryVersionProps) {
+  const { t } = useTranslation()
   const orderedLabels = orderBy(update.labels, ['created_at'], ['desc'])
   const closeDropdown = useCallback(() => {
     closeDropdownForItem(update.toV, 'moreOptions')
@@ -162,24 +163,22 @@ function HistoryVersion({
             </div>
           ) : null}
 
-          {faded ? null : (
+          {isComparing && !faded ? (
             <div
               className="history-version-tick"
-              title={tickLabel}
+              title={t('select_version_to_compare')}
             >
               <OLFormCheckbox
-                checked={ticked}
+                checked={compared}
                 onChange={() =>
                   setSelection(selection =>
-                    selection.compared
-                      ? toggleCompared(selection, updateRange)
-                      : toggleTicked(selection, updateRange)
+                    toggleCompared(selection, updateRange)
                   )
                 }
-                aria-label={tickLabel}
+                aria-label={t('select_version_to_compare')}
               />
             </div>
-          )}
+          ) : null}
 
           <div className="history-version-main-details">
             <time

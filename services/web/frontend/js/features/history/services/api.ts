@@ -54,14 +54,12 @@ export function diffFiles(
   projectId: string,
   fromV: number,
   toV: number,
-  only?: string,
   signal?: AbortSignal
 ) {
   const queryParams: Record<string, string> = {
     from: fromV.toString(),
     to: toV.toString(),
   }
-  if (only) queryParams.only = only
   const queryParamsSerialized = new URLSearchParams(queryParams).toString()
   const diffUrl = `/project/${projectId}/filetree/diff?${queryParamsSerialized}`
   return getJSON<{ diff: FileDiff[] }>(diffUrl, { signal })
@@ -72,7 +70,6 @@ export function diffDoc(
   fromV: number,
   toV: number,
   pathname: string,
-  only?: string,
   signal?: AbortSignal
 ) {
   const queryParams: Record<string, string> = {
@@ -80,7 +77,6 @@ export function diffDoc(
     to: toV.toString(),
     pathname,
   }
-  if (only) queryParams.only = only
   const queryParamsSerialized = new URLSearchParams(queryParams).toString()
   const diffUrl = `/project/${projectId}/diff?${queryParamsSerialized}`
   return getJSON<DocDiffResponse>(diffUrl, { signal })

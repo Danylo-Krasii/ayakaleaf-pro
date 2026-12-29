@@ -442,33 +442,5 @@ describe('FileTreeDiffGenerator', function () {
       )
       expect(diff).to.deep.equal([{ pathname: 'a.tex', operation: 'edited' }])
     })
-
-    it('reports only the files that the changes in the ranges touched', function () {
-      const files = { 'a.tex': textFile(), 'b.tex': textFile(), 'c.png': binaryFile() }
-      const operations = [
-        edit('a.tex'),
-        edit('b.tex'),
-        move('a.tex', 'intro.tex'),
-        add('d.tex'),
-        remove('c.png'),
-      ]
-      const diff = onlyRanges =>
-        FileTreeDiffGenerator.buildDiff(chunk(files, operations, 10), 10, 15, onlyRanges)
-      expect(diff([[10, 11]])).to.have.deep.members([
-        {
-          pathname: 'a.tex',
-          newPathname: 'intro.tex',
-          operation: 'renamed',
-        },
-        { pathname: 'b.tex', editable: true },
-        { pathname: 'd.tex', editable: true },
-      ])
-      expect(diff([[11, 12], [14, 15]])).to.have.deep.members([
-        { pathname: 'intro.tex', editable: true },
-        { pathname: 'b.tex', operation: 'edited' },
-        { pathname: 'd.tex', editable: true },
-        { pathname: 'c.png', operation: 'removed', deletedAtV: 14, editable: false },
-      ])
-    })
   })
 })
