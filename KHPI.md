@@ -2,7 +2,7 @@
 
 This repository is a fork of [Ayakaleaf Pro](https://github.com/ayaka-notes/ayakaleaf-pro), which extends Overleaf Community Edition. The licence stays AGPL-3.0: a public server must offer its source, and the footer links to this repository.
 
-This page lists what the fork changes, so that a new official version can be merged.
+This page lists what the fork changes, so that a new official version can be merged. The build of the image, the installation and the settings of a public server are in [INSTALL.md](INSTALL.md).
 
 ## What is different
 
@@ -30,6 +30,7 @@ This page lists what the fork changes, so that a new official version can be mer
 | An upload or an import with an old Cyrillic encoding (cp1251, cp866, KOI8-U) stops with a message that names the file. The same happens to a few other files that are not UTF-8. The history restores such a file unchanged | `FileSystemImportManager.mjs`, `ArchiveErrors.mjs`, `ProjectUploadController.mjs`, `error-message.tsx`, `RestoreManager.mjs`, `github-sync`, `locales_patches/added` |
 | No project chat, because the comments in the text do its work. `OVERLEAF_DISABLE_CHAT=false` brings it back | `disableChat` in `services/web/config/settings.defaults.js` |
 | The colours of the department logo in place of the Overleaf green | see "Colours" |
+| Pages of the fork: this one, `INSTALL.md` and `README.md`. In a merge keep the `README.md` of the fork | `README.md`, `INSTALL.md`, `KHPI.md`, `doc/screenshot-mmi*.png` |
 
 ## Colours
 
@@ -65,22 +66,7 @@ The sync uses the GitHub account of the project owner who linked the repository.
 | `OVERLEAF_APP_NAME` | MMI LaTeX Editor | name of the site |
 | `OVERLEAF_HEADER_IMAGE_URL` | department logo | logo in the page header |
 
-`GITHUB_SYNC_ENABLED=true` and its keys must be set as in the official documentation. `SANDBOXED_COMPILES=true` is necessary too: without it, a LaTeX project can read the secrets of the server, and the key of the stored GitHub tokens is one of them. The site does not start when the sync is on and the sandbox is off.
-
-## Public server
-
-| Setting | Value | Reason |
-|---|---|---|
-| `OVERLEAF_TRUSTED_PROXY_IPS` | `loopback,<address of the HTTPS server>` | without it all visitors share one login limit, and one person can block the login |
-| `OVERLEAF_SECURE_COOKIE` | `true` | the browser sends the login cookie only over HTTPS |
-| `OVERLEAF_ALLOW_PUBLIC_REGISTRATION` | `true`, or `@<domain>` with a mail server | `true`: everybody makes an account with a password, without an email check. `@<domain>`: only addresses of this domain, and the sign-up sends an activation email |
-| `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY` | keys from Google | stops programs that sign up many addresses |
-
-Put the compile folders (`data/compiles` and `data/output`) and the data folder of Docker (`/var/lib/docker`, where a compile writes its temporary files) on a disk partition without the database. The file limit holds for one file, not for all files of a compile.
-
-## Build
-
-The workflow "Build Release Image" builds the newest `release-v*` branch and publishes `ghcr.io/<owner>/overleaf-pro:<version>`. Make the branch from `server-pro`, for example `release-v6.3.4-khpi.1`, and start the workflow by hand.
+`GITHUB_SYNC_ENABLED=true` and its keys must be set as in [INSTALL.md](INSTALL.md#4-connect-github). `SANDBOXED_COMPILES=true` is necessary too: without it, a LaTeX project can read the secrets of the server, and the key of the stored GitHub tokens is one of them. The site does not start when the sync is on and the sandbox is off.
 
 ## Merge a new official version
 
