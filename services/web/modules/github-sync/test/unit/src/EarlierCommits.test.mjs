@@ -16,7 +16,7 @@ const blobHash = content =>
     .digest('hex')
 
 describe('EarlierCommits', function () {
-  let dir, day, buildChanges, blobs
+  let dir, day, buildChanges, findImport, blobs
 
   const git = (...args) =>
     execFileSync('git', ['-C', dir, ...args], {
@@ -62,16 +62,24 @@ describe('EarlierCommits', function () {
       },
     }))
     for (const path of [
+      `${web}/infrastructure/mongodb.mjs`,
       `${web}/models/Project.mjs`,
       `${web}/Features/DocumentUpdater/DocumentUpdaterHandler.mjs`,
       `${web}/Features/History/HistoryManager.mjs`,
       `${web}/Features/Project/ProjectEntityHandler.mjs`,
       `${web}/Features/Project/ProjectGetter.mjs`,
       `${module}/GitHubApiClient.mjs`,
+      `${module}/GitMerge.mjs`,
+      `${module}/SyncStateManager.mjs`,
     ]) {
-      vi.doMock(path, () => ({ default: {}, Project: {} }))
+      vi.doMock(path, () => ({
+        default: {},
+        Project: {},
+        SyncLockManager: {},
+        db: {},
+      }))
     }
-    ;({ buildChanges } = await import(`${module}/EarlierCommits.mjs`))
+    ;({ buildChanges, findImport } = await import(`${module}/EarlierCommits.mjs`))
   })
 
   afterEach(function () {
@@ -87,7 +95,7 @@ describe('EarlierCommits', function () {
     write('paper/main.aux', 'still not imported')
     commit('No file of the project')
 
-    const changes = await build()
+    const { changes } = await build()
     expect(changes).to.have.length(2)
     expect(changes[0]).to.deep.include({
       timestamp: '2026-12-10T12:00:00.000Z',
@@ -124,7 +132,7 @@ describe('EarlierCommits', function () {
     commit('New figure')
     git('merge', '--quiet', '--no-ff', '--message', 'Merge the branch', 'side')
 
-    const changes = await build()
+    const { changes } = await build()
     expect(changes.map(change => change.origin.message)).to.deep.equal([
       'Start',
       'Move the paper',
@@ -162,6 +170,55 @@ describe('EarlierCommits', function () {
       'draft/side.tex': 'from a branch',
       'draft/figures/a.png': blobHash(Buffer.from([2, 0, 255])),
       'large.png': blobHash(Buffer.from([3, 0, 255])),
+    })
+  })
+
+  describe('findImport', function () {
+    const add = (pathname, content, timestamp = '2026-12-20T10:00:00.000Z') => ({
+      operations: [{ pathname, file: { hash: blobHash(content) } }],
+      timestamp,
+    })
+    const edit = {
+      operations: [{ pathname: 'main.tex', textOperation: ['!'] }],
+      timestamp: '2026-12-20T11:00:00.000Z',
+    }
+    let history
+
+    beforeEach(async function () {
+      write('main.tex', 'one')
+      commit('First')
+      write('main.tex', 'two')
+      write('b.tex', 'b')
+      commit('Second')
+      write('main.tex', 'three')
+      commit('Third')
+      write('main.tex', 'two')
+      commit('Second text again')
+      history = await build()
+    })
+
+    it('finds the commit that was imported, before the later edits', function () {
+      const changes = [add('b.tex', 'b'), add('main.tex', 'three'), edit]
+      expect(findImport(changes, history)).to.deep.equal({
+        version: 2,
+        commits: 3,
+      })
+    })
+
+    it('takes the last commit with these files before the import', function () {
+      const changes = [add('main.tex', 'two'), add('b.tex', 'b')]
+      expect(findImport(changes, history)).to.deep.include({ commits: 4 })
+      const early = changes.map(change => ({
+        ...change,
+        timestamp: '2026-12-12T10:00:00.000Z',
+      }))
+      expect(findImport(early, history)).to.deep.include({ commits: 2 })
+    })
+
+    it('finds nothing for a project that does not come from the repository', function () {
+      expect(findImport([add('main.tex', 'other')], history)).to.equal(null)
+      expect(findImport([add('main.tex', 'three'), edit], history)).to.equal(null)
+      expect(findImport([], history)).to.equal(null)
     })
   })
 })

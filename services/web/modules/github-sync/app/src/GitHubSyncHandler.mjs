@@ -16,7 +16,7 @@ import SyncStateManager from './SyncStateManager.mjs'
 import HistoryManager from './HistoryManager.mjs'
 import TokenManager from './TokenManager.mjs'
 import { isGitHubSetting } from './GitMerge.mjs'
-import { addEarlierCommits } from './EarlierCommits.mjs'
+import { addEarlierCommits, hasEarlierCommits } from './EarlierCommits.mjs'
 import {
   GitNotLinkedError,
   InvalidTokenError,
@@ -173,12 +173,16 @@ async function importRepo(userId, projectName, repoFullName, defaultBranchName) 
   }
 
   try {
-    await addEarlierCommits(project_id.toString(), {
-      token,
-      repoFullName,
-      branch: defaultBranchName,
-      head: defaultBranchHead,
-    })
+    await addEarlierCommits(
+      project_id.toString(),
+      {
+        token,
+        repoFullName,
+        branch: defaultBranchName,
+        head: defaultBranchHead,
+      },
+      true
+    )
   } catch (err) {
     logger.error(
       { err, projectId: project_id.toString(), repoFullName },
@@ -205,6 +209,19 @@ async function importRepo(userId, projectName, repoFullName, defaultBranchName) 
   }
 
   return project_id
+}
+
+async function completeHistory(userId, projectId, { repoFullName, defaultBranchName }) {
+  if (!(await hasEarlierCommits(projectId))) {
+    const token = await TokenManager.getUserToken(userId)
+    await addEarlierCommits(projectId, {
+      token,
+      repoFullName,
+      branch: defaultBranchName,
+      head: await api.getBranchHead(token, repoFullName, defaultBranchName),
+    })
+  }
+  await SyncStateManager.updateProjectState(projectId, { hasEarlierCommits: true })
 }
 
 async function exportProject(userId, projectId, repoOptions) {
@@ -264,6 +281,7 @@ export default {
   getProjectState,
   unlinkRepo,
   importRepo,
+  completeHistory,
   getGitConnState,
   listUserRepos,
   getUserAndOrgs,

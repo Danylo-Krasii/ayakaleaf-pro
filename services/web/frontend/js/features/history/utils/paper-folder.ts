@@ -12,6 +12,12 @@ export const listFolders = ({ folders }: Folder, parent = ''): string[] =>
     })
     .sort()
 
+export const listParents = (path: string) =>
+  path
+    .split('/')
+    .slice(0, -1)
+    .map((_, index, names) => names.slice(0, index + 1).join('/'))
+
 export const isInFolders = (pathname: string, folders: string[]) =>
   folders.some(folder => folder === '' || pathname.startsWith(`${folder}/`))
 

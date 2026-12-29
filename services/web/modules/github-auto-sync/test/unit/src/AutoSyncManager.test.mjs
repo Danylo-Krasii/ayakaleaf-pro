@@ -9,7 +9,13 @@ const projectId = '6b3252102c6830a9900d1139'
 describe('AutoSyncManager', function () {
   beforeEach(async function (ctx) {
     vi.resetModules()
-    ctx.state = { _id: 'state', mergeStatus: 'clean', lastSyncCommit: 'old' }
+    ctx.state = {
+      _id: 'state',
+      mergeStatus: 'clean',
+      lastSyncCommit: 'old',
+      hasEarlierCommits: true,
+    }
+    ctx.completeHistory = vi.fn()
     ctx.overview = { commits: [], diverged: false, isProjectUpdated: false }
     ctx.getMergeOverview = vi.fn(async () => ctx.overview)
     ctx.updateOne = vi.fn()
@@ -35,7 +41,10 @@ describe('AutoSyncManager', function () {
       },
     }))
     vi.doMock(`${github}/src/GitHubSyncHandler.mjs`, () => ({
-      default: { getMergeOverview: ctx.getMergeOverview },
+      default: {
+        getMergeOverview: ctx.getMergeOverview,
+        completeHistory: ctx.completeHistory,
+      },
     }))
     vi.doMock(`${github}/src/HistoryManager.mjs`, () => ({
       default: { getUpdates: async () => [] },
@@ -104,6 +113,45 @@ describe('AutoSyncManager', function () {
     expect(ctx.doGitMerge.mock.calls[0].at(-1)).to.equal(true)
     await vi.advanceTimersByTimeAsync(10 * 60_000)
     expect(ctx.doGitMerge).toHaveBeenCalledTimes(2)
+  })
+
+  it('adds the earlier commits to an older project once', async function (ctx) {
+    vi.useFakeTimers()
+    ctx.state.hasEarlierCommits = false
+    ctx.completeHistory.mockImplementation(async () => {
+      ctx.state.hasEarlierCommits = true
+    })
+    ctx.manager.start()
+    await vi.advanceTimersByTimeAsync(20 * 60_000)
+    expect(ctx.completeHistory).toHaveBeenCalledOnce()
+    expect(ctx.completeHistory.mock.calls[0].slice(0, 2)).to.deep.equal([
+      'owner',
+      projectId,
+    ])
+  })
+
+  it('goes on with the sync while the earlier commits load', async function (ctx) {
+    vi.useFakeTimers()
+    ctx.state.hasEarlierCommits = false
+    ctx.overview.commits = [{}]
+    ctx.completeHistory.mockReturnValue(new Promise(() => {}))
+    ctx.manager.start()
+    await vi.advanceTimersByTimeAsync(48 * 60 * 60_000)
+    expect(ctx.completeHistory).toHaveBeenCalledOnce()
+    expect(ctx.doGitMerge).toHaveBeenCalledOnce()
+  })
+
+  it('tries the earlier commits again one day after an error', async function (ctx) {
+    vi.useFakeTimers()
+    ctx.state.hasEarlierCommits = false
+    ctx.overview.commits = [{}]
+    ctx.completeHistory.mockRejectedValue(new Error('no space'))
+    ctx.manager.start()
+    await vi.advanceTimersByTimeAsync(23 * 60 * 60_000)
+    expect(ctx.completeHistory).toHaveBeenCalledOnce()
+    expect(ctx.doGitMerge).toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(2 * 60 * 60_000)
+    expect(ctx.completeHistory).toHaveBeenCalledTimes(2)
   })
 
   it('stops when an administrator turns GitHub off for the owner', async function (ctx) {

@@ -1,7 +1,10 @@
-export function isDue({ commits, edits }, quietMs, now = Date.now()) {
+export function isQuiet({ edits }, quietMs, now = Date.now()) {
+  return edits.every(edit => now - edit.meta.end_ts >= quietMs)
+}
+
+export function isDue({ commits, edits }, quietMs, now) {
   if (commits.length > 0) return true
-  if (edits.length === 0) return false
-  return now - Math.max(...edits.map(edit => edit.meta.end_ts)) >= quietMs
+  return edits.length > 0 && isQuiet({ edits }, quietMs, now)
 }
 
 export function getPendingEdits(updates, lastSyncVersion) {

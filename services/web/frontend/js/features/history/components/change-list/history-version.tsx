@@ -22,8 +22,8 @@ import { CompareVersionDropdownContentAllHistory } from './dropdown/compare-vers
 import FileRestoreChange from './file-restore-change'
 import HistoryResyncChange from './history-resync-change'
 import ProjectRestoreChange from './project-restore-change'
-import { useTranslation } from 'react-i18next'
 import OLFormCheckbox from '@/shared/components/ol/ol-form-checkbox'
+import { toggleCompared } from '../../utils/compared'
 import { toggleTicked } from '../../utils/ticked'
 
 type HistoryVersionProps = {
@@ -36,6 +36,7 @@ type HistoryVersionProps = {
   showDivider: boolean
   selectionState: ItemSelectionState
   ticked: boolean
+  tickLabel: string
   setSelection: HistoryContextValue['setSelection']
   dropdownOpen: boolean
   dropdownActive: boolean
@@ -55,6 +56,7 @@ function HistoryVersion({
   showDivider,
   selectionState,
   ticked,
+  tickLabel,
   setSelection,
   dropdownOpen,
   dropdownActive,
@@ -63,7 +65,6 @@ function HistoryVersion({
   setActiveDropdownItem,
   closeDropdownForItem,
 }: HistoryVersionProps) {
-  const { t } = useTranslation()
   const orderedLabels = orderBy(update.labels, ['created_at'], ['desc'])
   const closeDropdown = useCallback(() => {
     closeDropdownForItem(update.toV, 'moreOptions')
@@ -164,14 +165,18 @@ function HistoryVersion({
           {faded ? null : (
             <div
               className="history-version-tick"
-              title={t('tick_changes_to_view_them_together')}
+              title={tickLabel}
             >
               <OLFormCheckbox
                 checked={ticked}
                 onChange={() =>
-                  setSelection(selection => toggleTicked(selection, updateRange))
+                  setSelection(selection =>
+                    selection.compared
+                      ? toggleCompared(selection, updateRange)
+                      : toggleTicked(selection, updateRange)
+                  )
                 }
-                aria-label={t('tick_changes_to_view_them_together')}
+                aria-label={tickLabel}
               />
             </div>
           )}

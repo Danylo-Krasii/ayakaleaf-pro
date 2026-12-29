@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import OLIconButton from '@/shared/components/ol/ol-icon-button'
-import OLTooltip from '@/shared/components/ol/ol-tooltip'
+import MaterialIcon from '@/shared/components/material-icon'
+import OLButton from '@/shared/components/ol/ol-button'
 import { useLayoutContext } from '@/shared/context/layout-context'
 import { useCallback } from 'react'
 import { useEditorAnalytics } from '@/shared/hooks/use-editor-analytics'
@@ -24,19 +24,15 @@ export default function ShowHistoryButton() {
 
   return (
     <div className="ide-redesign-toolbar-button-container">
-      <OLTooltip
-        id="tooltip-open-history"
-        description={t('history')}
-        overlayProps={{ delay: 0, placement: 'bottom' }}
+      <OLButton
+        size="sm"
+        variant="secondary"
+        leadingIcon={<MaterialIcon type="history" />}
+        onClick={toggleHistoryOpen}
+        disabled={isDisabledDueToNetworkStall}
       >
-        <OLIconButton
-          icon="history"
-          className="ide-redesign-toolbar-button-subdued ide-redesign-toolbar-button-icon"
-          onClick={toggleHistoryOpen}
-          accessibilityLabel={t('history')}
-          disabled={isDisabledDueToNetworkStall}
-        />
-      </OLTooltip>
+        {t('history')}
+      </OLButton>
     </div>
   )
 }

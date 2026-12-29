@@ -3,6 +3,7 @@ import {
   filesInFolders,
   followRenames,
   listFolders,
+  listParents,
   updatesInFolders,
 } from '../../../../../frontend/js/features/history/utils/paper-folder'
 import { FileDiff } from '../../../../../frontend/js/features/history/services/types/file'
@@ -54,6 +55,15 @@ describe('folder of the history', function () {
       'paper/latex/figures',
       'src',
     ])
+  })
+
+  it('lists the folders above a folder', function () {
+    expect(listParents('paper/latex/figures')).to.deep.equal([
+      'paper',
+      'paper/latex',
+    ])
+    expect(listParents('src')).to.deep.equal([])
+    expect(listParents('')).to.deep.equal([])
   })
 
   describe('files', function () {

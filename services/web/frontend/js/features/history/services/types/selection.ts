@@ -6,6 +6,7 @@ export interface Selection {
   updateRange: UpdateRange | null
   comparing: boolean
   ticked?: UpdateRange[]
+  compared?: UpdateRange[]
   files: FileDiff[]
   selectedFile?: FileDiff
   previouslySelectedPathname: Nullable<FileUnchanged['pathname']>

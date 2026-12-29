@@ -8,15 +8,23 @@ import HistoryManager from '../../../github-sync/app/src/HistoryManager.mjs'
 import SyncStateManager from '../../../github-sync/app/src/SyncStateManager.mjs'
 import { doGitMerge } from '../../../github-sync/app/src/GitMerge.mjs'
 import { userHasFeature } from '../../../instance-features/app/src/UserFeatures.mjs'
-import { getCommitMessage, getPendingEdits, isDue } from './AutoSyncRules.mjs'
+import {
+  getCommitMessage,
+  getPendingEdits,
+  isDue,
+  isQuiet,
+} from './AutoSyncRules.mjs'
 
 const STATUS_CACHE_MS = 20_000
 const RETRY_MS = 60 * 60_000
+const HISTORY_RETRY_MS = 24 * RETRY_MS
 const everyMs = 60_000 * Number(process.env.GITHUB_AUTO_SYNC_MINUTES || 5)
 const quietMs = 60_000 * Number(process.env.GITHUB_AUTO_SYNC_QUIET_MINUTES || 10)
 
 const statusCache = new Map()
 const failedAt = new Map()
+const historyTriedAt = new Map()
+let isCompletingHistory = false
 
 // The sync runs with the GitHub account of the project owner, whoever asks. A
 // new owner did not agree to that, so it stops when the project changes hands
@@ -129,6 +137,18 @@ async function sync(projectId, { state, owner, edits }, isAutomatic = false) {
   )
 }
 
+async function completeHistory(projectId, { state, owner }) {
+  isCompletingHistory = true
+  historyTriedAt.set(projectId, Date.now())
+  try {
+    await GitHubSyncHandler.completeHistory(owner, projectId, state)
+  } catch (err) {
+    logger.warn({ err, projectId }, 'Failed to add the earlier commits')
+  } finally {
+    isCompletingHistory = false
+  }
+}
+
 async function syncDueProjects() {
   const states = await GitHubSyncProjectStates.find({}, { projectId: 1 }).lean()
   for (const state of states) {
@@ -136,6 +156,15 @@ async function syncDueProjects() {
     if (failedAt.get(projectId) > Date.now() - RETRY_MS) continue
     try {
       const seen = await inspect(projectId)
+      if (
+        seen &&
+        !seen.state.hasEarlierCommits &&
+        !isCompletingHistory &&
+        !(historyTriedAt.get(projectId) > Date.now() - HISTORY_RETRY_MS) &&
+        isQuiet(seen, quietMs)
+      ) {
+        completeHistory(projectId, seen)
+      }
       if (!seen || seen.diverged) continue
       if (seen.state.mergeStatus === 'conflict' || isDue(seen, quietMs)) {
         await sync(projectId, seen, true)

@@ -19,7 +19,7 @@ import EditorController from '../../../../app/src/Features/Editor/EditorControll
 import Errors from '../../../../app/src/Features/Errors/Errors.js'
 import DocumentUpdaterHandler from '../../../../app/src/Features/DocumentUpdater/DocumentUpdaterHandler.mjs'
 
-const SyncLockManager = LockManager.withTimeout(300) // 5 min
+export const SyncLockManager = LockManager.withTimeout(300) // 5 min
 
 export async function doGitMerge(userId, projectId, message, claimConflictIsResolved, isAutomatic = false) {
   return await SyncLockManager.promises.runWithLock(

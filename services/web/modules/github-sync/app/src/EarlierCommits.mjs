@@ -11,7 +11,8 @@ import core from 'overleaf-editor-core'
 import diff from 'overleaf-editor-core/lib/diff_as_text_operation.js'
 import logger from '@overleaf/logger'
 import Settings from '@overleaf/settings'
-import { fetchNothing } from '@overleaf/fetch-utils'
+import { fetchJson, fetchNothing } from '@overleaf/fetch-utils'
+import { db } from '../../../../app/src/infrastructure/mongodb.mjs'
 import { Project } from '../../../../app/src/models/Project.mjs'
 import DocumentUpdaterHandler from '../../../../app/src/Features/DocumentUpdater/DocumentUpdaterHandler.mjs'
 import FileTypeManager from '../../../../app/src/Features/Uploads/FileTypeManager.mjs'
@@ -20,14 +21,17 @@ import ProjectEntityHandler from '../../../../app/src/Features/Project/ProjectEn
 import ProjectGetter from '../../../../app/src/Features/Project/ProjectGetter.mjs'
 import SafePath from '../../../../app/src/Features/Project/SafePath.mjs'
 import api from './GitHubApiClient.mjs'
+import { SyncLockManager } from './GitMerge.mjs'
+import SyncStateManager from './SyncStateManager.mjs'
 
 const { ObjectId } = mongodb
-const { StringFileData, safePathname } = core
+const { Change, StringFileData, safePathname } = core
 const execFileAsync = promisify(execFile)
 
 const MAX_COMMITS = 500
 const MAX_REPO_SIZE_KB = 1024 * 1024
-const CLONE_TIMEOUT_MS = 5 * 60 * 1000
+const IMPORT_CLONE_TIMEOUT_MS = 5 * 60 * 1000
+const CLONE_TIMEOUT_MS = 3 * 60 * 60 * 1000
 const CHANGES_PER_REQUEST = 25
 const MAX_CONCURRENCY = 5
 
@@ -39,7 +43,7 @@ async function git(args, options = {}) {
   return stdout
 }
 
-async function cloneRepo({ token, repoFullName, branch }, dir) {
+async function cloneRepo({ token, repoFullName, branch }, dir, timeout) {
   const { url } = Settings.githubSync
   const credentials = Buffer.from(`x-access-token:${token}`).toString('base64')
   const config = {
@@ -73,7 +77,7 @@ async function cloneRepo({ token, repoFullName, branch }, dir) {
       `${url}/${repoFullName}.git`,
       gitDir,
     ],
-    { env, timeout: CLONE_TIMEOUT_MS }
+    { env, timeout }
   )
   return gitDir
 }
@@ -144,10 +148,19 @@ async function readFile(gitDir, sha, path) {
   return { content, text, hash }
 }
 
+function getTreeId(files) {
+  const id = createHash('sha1')
+  for (const path of [...files.keys()].sort()) {
+    id.update(`${path}\0${files.get(path)}\0`)
+  }
+  return id.digest('hex')
+}
+
 export async function buildChanges(gitDir, head, saveBlob) {
   const limit = pLimit(MAX_CONCURRENCY)
-  const known = new Set()
+  const known = new Map()
   const changes = []
+  const treeIds = []
   let lastTime = 0
 
   for (const { files, ...commit } of await readCommits(gitDir, head)) {
@@ -155,6 +168,7 @@ export async function buildChanges(gitDir, head, saveBlob) {
     const moved = []
     const added = []
     const edited = []
+    const present = []
 
     const toOperations = async ({ oldPath, newPath, oldSha, newSha, mode }) => {
       const file = isImported(newPath, mode)
@@ -164,6 +178,7 @@ export async function buildChanges(gitDir, head, saveBlob) {
         ? await readFile(gitDir, oldSha, oldPath)
         : null
       if (!old && !file) return
+      if (file) present.push([newPath, file.hash])
 
       const isSame = old?.hash === file?.hash
       if (old && file && (isSame || (old.text != null && file.text != null))) {
@@ -188,8 +203,7 @@ export async function buildChanges(gitDir, head, saveBlob) {
     await Promise.all(files.map(file => limit(toOperations, file)))
 
     for (const { pathname } of [...removed, ...moved]) known.delete(pathname)
-    for (const { newPathname } of moved) known.add(newPathname)
-    for (const { pathname } of added) known.add(pathname)
+    for (const [path, hash] of present) known.set(path, hash)
 
     const operations = [removed, moved, added, edited].flatMap(list =>
       _.sortBy(list, 'pathname')
@@ -208,13 +222,53 @@ export async function buildChanges(gitDir, head, saveBlob) {
         message: commit.message,
       },
     })
+    treeIds.push(getTreeId(known))
   }
-  return changes
+  return { changes, treeIds }
 }
 
-async function sendChanges(historyId, changes) {
+export function findImport(oldChanges, { changes, treeIds }) {
+  const files = new Map()
+  let found = null
+  for (const [index, { operations, timestamp }] of oldChanges.entries()) {
+    for (const { pathname, file } of operations) {
+      if (!file) return found
+      files.set(pathname, file.hash)
+    }
+    const treeId = getTreeId(files)
+    const commit = treeIds.findLastIndex(
+      (id, i) => id === treeId && changes[i].timestamp <= timestamp
+    )
+    if (commit !== -1) found = { version: index + 1, commits: commit + 1 }
+  }
+  return found
+}
+
+async function getChangesSince(historyId, since) {
+  const all = []
+  let hasMore = true
+  while (hasMore) {
+    const page = await HistoryManager.promises.getChangesWithHistoryId(
+      historyId,
+      { since: since + all.length }
+    )
+    all.push(...page.changes)
+    hasMore = page.hasMore && page.changes.length > 0
+  }
+  return all
+}
+
+async function getFiles(historyId) {
   const { url, user, pass: password } = Settings.apis.v1_history
-  let version = 0
+  const { files } = await fetchJson(
+    `${url}/projects/${historyId}/latest/content`,
+    { basicAuth: { user, password }, signal: AbortSignal.timeout(60 * 1000) }
+  )
+  return _.mapValues(files, file => _.omit(file, 'metadata'))
+}
+
+async function sendChanges(historyId, changes, version) {
+  const { url, user, pass: password } = Settings.apis.v1_history
   for (const json of _.chunk(changes, CHANGES_PER_REQUEST)) {
     await fetchNothing(
       `${url}/projects/${historyId}/legacy_changes?end_version=${version}`,
@@ -229,54 +283,114 @@ async function sendChanges(historyId, changes) {
   }
 }
 
-export async function replaceHistory(projectId, gitDir, head) {
+async function moveVersions(projectId, start) {
+  const offset = start.commits - start.version
+  await db.projectHistoryLabels.updateMany(
+    { project_id: new ObjectId(projectId) },
+    [
+      {
+        $set: {
+          version: { $max: [{ $add: ['$version', offset] }, start.commits] },
+        },
+      },
+    ]
+  )
+  const state = await SyncStateManager.getProjectState(projectId)
+  if (!state) return
+  await SyncStateManager.updateProjectState(projectId, {
+    lastSyncVersion: state.lastSyncVersion + offset,
+    conflictVersion: state.conflictVersion && state.conflictVersion + offset,
+  })
+}
+
+export async function replaceHistory(projectId, gitDir, head, isNew) {
   const project = await ProjectGetter.promises.getProject(projectId, {
     overleaf: 1,
     rootFolder: 1,
   })
-  const importHistoryId = project.overleaf.history.id
-  const historyId = await HistoryManager.promises.initializeProject(
+  const oldId = project.overleaf.history.id
+  const newId = await HistoryManager.promises.initializeProject(
     new ObjectId().toString()
   )
+  const limit = pLimit(MAX_CONCURRENCY)
+  const copyBlobs = hashes =>
+    Promise.all(
+      Array.from(hashes, hash =>
+        limit(() => HistoryManager.promises.copyBlob(oldId, newId, hash))
+      )
+    )
+  let isSwitched = false
 
   try {
-    const changes = await buildChanges(gitDir, head, async (hash, content) => {
+    const history = await buildChanges(gitDir, head, async (hash, content) => {
       const path = Path.join(gitDir, `${hash}-${new ObjectId()}`)
       await fs.writeFile(path, content)
       await HistoryManager.promises.uploadBlobFromDisk(
-        historyId,
+        newId,
         hash,
         content.length,
         path
       )
       await fs.rm(path)
     })
-    await sendChanges(historyId, changes)
-
-    const limit = pLimit(MAX_CONCURRENCY)
+    await HistoryManager.promises.flushProject(projectId)
+    const oldChanges = await getChangesSince(oldId, 0)
+    const start = isNew
+      ? { version: oldChanges.length, commits: history.changes.length }
+      : findImport(oldChanges, history)
+    if (!start) {
+      await HistoryManager.promises.deleteProject(newId, newId)
+      return
+    }
+    await sendChanges(newId, history.changes.slice(0, start.commits), 0)
     const { files } = ProjectEntityHandler.getAllEntitiesFromProject(project)
-    await Promise.all(
-      files.map(({ file }) =>
-        limit(() =>
-          HistoryManager.promises.copyBlob(importHistoryId, historyId, file.hash)
-        )
+    await copyBlobs(new Set(files.map(({ file }) => file.hash)))
+
+    await SyncLockManager.promises.runWithLock('gitSync', projectId, async () => {
+      await DocumentUpdaterHandler.promises.flushProjectToMongoAndDelete(
+        projectId
       )
-    )
-    await DocumentUpdaterHandler.promises.flushProjectToMongoAndDelete(projectId)
+      await HistoryManager.promises.flushProject(projectId)
+      const laterChanges = await getChangesSince(oldId, start.version)
+      const hashes = new Set()
+      for (const change of laterChanges) {
+        Change.mustFromRaw(change).findBlobHashes(hashes)
+      }
+      await copyBlobs(hashes)
+      await sendChanges(newId, laterChanges, start.commits)
+      if (!isNew && !_.isEqual(await getFiles(oldId), await getFiles(newId))) {
+        throw new Error('the new history does not end with the same files')
+      }
+
+      isSwitched = true
+      await Project.updateOne(
+        { _id: projectId },
+        { $set: { 'overleaf.history.id': newId } }
+      ).exec()
+      await moveVersions(projectId, start)
+    })
   } catch (err) {
-    await HistoryManager.promises.deleteProject(historyId, historyId)
+    if (!isSwitched) {
+      await HistoryManager.promises.deleteProject(newId, newId)
+    }
     throw err
   }
 
-  await Project.updateOne(
-    { _id: projectId },
-    { $set: { 'overleaf.history.id': historyId } }
-  ).exec()
-  await HistoryManager.promises.deleteProject(projectId, importHistoryId)
-  await HistoryManager.promises.resyncProject(projectId)
+  await DocumentUpdaterHandler.promises.flushProjectToMongoAndDelete(projectId)
+  await HistoryManager.promises.deleteProject(projectId, oldId)
+  await HistoryManager.promises.resyncProject(projectId, { force: true })
 }
 
-export async function addEarlierCommits(projectId, { head, ...repo }) {
+export async function hasEarlierCommits(projectId) {
+  const { changes } = await HistoryManager.promises.getChanges(projectId)
+  return changes[0]?.origin?.kind === 'git-commit'
+}
+
+export async function addEarlierCommits(
+  projectId,
+  { head, ...repo },
+  isNew = false
+) {
   const size = await api.getRepoSize(repo.token, repo.repoFullName)
   if (size > MAX_REPO_SIZE_KB) {
     logger.warn({ projectId, size }, 'repository too large for its history')
@@ -286,8 +400,12 @@ export async function addEarlierCommits(projectId, { head, ...repo }) {
     Path.join(Settings.path.dumpFolder, 'github-commits-')
   )
   try {
-    const gitDir = await cloneRepo(repo, dir)
-    await replaceHistory(projectId, gitDir, head)
+    const gitDir = await cloneRepo(
+      repo,
+      dir,
+      isNew ? IMPORT_CLONE_TIMEOUT_MS : CLONE_TIMEOUT_MS
+    )
+    await replaceHistory(projectId, gitDir, head, isNew)
   } finally {
     await fs.rm(dir, { recursive: true, force: true })
   }

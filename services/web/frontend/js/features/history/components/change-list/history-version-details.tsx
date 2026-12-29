@@ -3,6 +3,7 @@ import { HistoryContextValue } from '../../context/types/history-context-value'
 import { UpdateRange } from '../../services/types/update'
 import { ReactNode, MouseEvent } from 'react'
 import { ItemSelectionState } from '../../utils/history-details'
+import { toggleCompared } from '../../utils/compared'
 
 type HistoryVersionDetailsProps = {
   children: ReactNode
@@ -25,12 +26,16 @@ function HistoryVersionDetails({
       !target.closest('.dropdown, .history-version-tick, .history-version-changes-toggle') &&
       e.currentTarget.contains(target)
     ) {
-      setSelection(({ previouslySelectedPathname }) => ({
-        updateRange,
-        comparing: false,
-        files: [],
-        previouslySelectedPathname,
-      }))
+      setSelection(selection =>
+        selection.compared
+          ? toggleCompared(selection, updateRange)
+          : {
+              updateRange,
+              comparing: false,
+              files: [],
+              previouslySelectedPathname: selection.previouslySelectedPathname,
+            }
+      )
     }
   }
 

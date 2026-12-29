@@ -3,6 +3,7 @@ import {
   getCommitMessage,
   getPendingEdits,
   isDue,
+  isQuiet,
 } from '../../../app/src/AutoSyncRules.mjs'
 
 const edit = (toV, endTs, kind) => ({
@@ -17,6 +18,12 @@ describe('AutoSyncRules', function () {
     expect(isDue({ commits: [], edits }, 5000, 8999)).to.equal(false)
     expect(isDue({ commits: [], edits }, 5000, 9000)).to.equal(true)
     expect(isDue({ commits: [], edits: [] }, 0, 9000)).to.equal(false)
+  })
+
+  it('is quiet when nobody typed during the quiet time', function () {
+    expect(isQuiet({ edits: [] }, 5000, 4001)).to.equal(true)
+    expect(isQuiet({ edits: [edit(5, 1000)] }, 5000, 5999)).to.equal(false)
+    expect(isQuiet({ edits: [edit(5, 1000)] }, 5000, 6000)).to.equal(true)
   })
 
   it('does not count text that came from GitHub as an edit', function () {

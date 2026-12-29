@@ -15,8 +15,9 @@ It is made at the Department of Mathematical Modelling and Intelligent Computing
 | Function | What it does |
 |---|---|
 | Automatic GitHub sync | New commits arrive within 5 minutes, and new text goes to the default branch on GitHub after 10 minutes without typing. One person connects the repository. The others need no GitHub account. |
-| Earlier commits | An import from GitHub brings the last 500 commits into the history, with their dates, authors and messages. |
+| Earlier commits | An import from GitHub brings the last 500 commits into the history, with their dates, authors and messages. A project that was imported before this function existed gets them at the next automatic sync. |
 | Ticks in the history | Tick any changes, and the editor shows them together, as if they were one change. |
+| Compare versions | Compare the newest version with an older one, or any two older versions. |
 | Whole paper | The changes of all files stand in one text. |
 | PDF comparison | The old and the new PDF stand side by side in one scroll. Changed words are coloured, and changed pictures have a frame. |
 | Access for each person | Viewer, Reviewer, Editor or Admin. An admin of a project invites people and changes their access. |

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import HistoryVersion from './history-version'
 import LoadingSpinner from '../../../../shared/components/loading-spinner'
 import { OwnerPaywallPrompt } from './owner-paywall-prompt'
 import { NonOwnerPaywallPrompt } from './non-owner-paywall-prompt'
 import { isVersionSelected } from '../../utils/history-details'
+import { isCompared } from '../../utils/compared'
 import { isTicked } from '../../utils/ticked'
 import { updatesInFolders } from '../../utils/paper-folder'
 import { useUserContext } from '../../../../shared/context/user-context'
@@ -11,6 +13,7 @@ import useDropdownActiveItem from '../../hooks/use-dropdown-active-item'
 import { useHistoryContext } from '../../context/history-context'
 
 function AllHistoryList() {
+  const { t } = useTranslation()
   const { id: currentUserId } = useUserContext()
   const {
     projectId,
@@ -33,6 +36,9 @@ function AllHistoryList() {
   const [bottomVisible, setBottomVisible] = useState(false)
   const { activeDropdownItem, setActiveDropdownItem, closeDropdownForItem } =
     useDropdownActiveItem()
+  const tickLabel = selection.compared
+    ? t('select_version_to_compare')
+    : t('tick_changes_to_view_them_together')
   const showPaywall =
     updatesLoadingState === 'ready' && updatesInfo.freeHistoryLimitHit
   const showOwnerPaywall = showPaywall && currentUserIsOwner
@@ -119,7 +125,7 @@ function AllHistoryList() {
           const selectable =
             !faded &&
             (selection.comparing ||
-              Boolean(selection.ticked) ||
+              Boolean(selection.ticked ?? selection.compared) ||
               selectionState === 'aboveSelected' ||
               selectionState === 'belowSelected')
 
@@ -131,7 +137,11 @@ function AllHistoryList() {
               showDivider={showDivider}
               setSelection={setSelection}
               selectionState={selectionState}
-              ticked={isTicked(selection, update.fromV)}
+              ticked={
+                isTicked(selection, update.fromV) ||
+                isCompared(selection, update.fromV)
+              }
+              tickLabel={tickLabel}
               currentUserId={currentUserId!}
               selectable={selectable}
               projectId={projectId}

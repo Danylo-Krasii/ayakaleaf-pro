@@ -15,6 +15,7 @@ export const GitHubSyncProjectStatesSchema = new Schema(
     unmergedBranchName: { type: String, default: null },
     unmergedBranchHead: { type: String, default: null },
     conflictVersion: { type: Number, default: null },
+    hasEarlierCommits: { type: Boolean, default: false },
   },
   { collection: 'githubSyncProjectStates', minimize: false }
 )

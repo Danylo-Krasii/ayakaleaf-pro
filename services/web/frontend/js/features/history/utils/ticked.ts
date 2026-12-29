@@ -15,18 +15,19 @@ export function toggleTicked(
   )
   const ticked = isTicked(selection, range.fromV) ? others : [...others, range]
   const shown = ticked.length > 0 ? ticked : [range]
-  const next: Selection = {
+  return withLoadedFiles(selection, {
     updateRange: shown.reduce(updateRangeUnion),
     comparing: shown.length > 1,
     ticked: ticked.length > 0 ? ticked : undefined,
     files: [],
     previouslySelectedPathname: selection.previouslySelectedPathname,
-  }
+  })
+}
 
-  return showsSameChanges(selection, next)
+export const withLoadedFiles = (selection: Selection, next: Selection) =>
+  showsSameChanges(selection, next)
     ? { ...next, files: selection.files, selectedFile: selection.selectedFile }
     : next
-}
 
 const showsSameChanges = (a: Selection, b: Selection) =>
   a.updateRange?.fromV === b.updateRange?.fromV &&
