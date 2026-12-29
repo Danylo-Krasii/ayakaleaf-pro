@@ -4,11 +4,11 @@ import OLButton from '@/shared/components/ol/ol-button'
 import { useHistoryContext } from '../../context/history-context'
 import { setCompared } from '../../utils/compared'
 import { updateRangeForUpdate } from '../../utils/history-details'
-import { updatesInFolders } from '../../utils/paper-folder'
+import { selectUpdates } from '../../utils/paper-folder'
 
 export default function CompareVersions() {
   const { t } = useTranslation()
-  const { selection, setSelection, resetSelection, updatesInfo, shownFolders } =
+  const { selection, setSelection, resetSelection, updatesInfo, isShown } =
     useHistoryContext()
   const { compared } = selection
 
@@ -17,7 +17,7 @@ export default function CompareVersions() {
       resetSelection()
       return
     }
-    const [newest] = updatesInFolders(updatesInfo.updates, shownFolders)
+    const [newest] = selectUpdates(updatesInfo.updates, isShown)
     setSelection(selection =>
       setCompared(selection, newest ? [updateRangeForUpdate(newest)] : [])
     )

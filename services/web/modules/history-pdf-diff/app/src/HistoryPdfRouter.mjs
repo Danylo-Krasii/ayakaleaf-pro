@@ -1,4 +1,3 @@
-import { pipeline } from 'node:stream/promises'
 import { expressify } from '@overleaf/promise-utils'
 import { z, zz, parseReq } from '@overleaf/validation-tools'
 import { RateLimiter } from '../../../../app/src/infrastructure/RateLimiter.mjs'
@@ -37,23 +36,15 @@ async function getPdf(req, res) {
   const abortController = new AbortController()
   res.on('close', () => abortController.abort())
 
-  const { status, stream } = await HistoryPdfManager.compileVersion(
+  const { status, pdfFile } = await HistoryPdfManager.compileVersion(
     params.Project_id,
     SessionManager.getLoggedInUserId(req.session),
     params.side,
     query,
     abortController.signal
   )
-  if (abortController.signal.aborted) {
-    stream?.destroy()
-    return
-  }
-  if (!stream) {
-    return res.status(422).json({ status })
-  }
-  res.contentType('application/pdf')
-  res.setHeader('Cache-Control', 'private, max-age=3600')
-  await pipeline(stream, res)
+  if (abortController.signal.aborted) return
+  res.status(pdfFile ? 200 : 422).json({ status, pdfFile })
 }
 
 export default {

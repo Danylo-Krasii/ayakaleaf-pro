@@ -46,11 +46,15 @@ const parseIntOrFail = function (value) {
 
 const DATA_DIR = '/var/lib/overleaf/data'
 const TMP_DIR = '/var/lib/overleaf/tmp'
+const enablePdfCaching = process.env.ENABLE_PDF_CACHING !== 'false'
 
 const settings = {
   clsi: {
     optimiseInDocker: process.env.OPTIMISE_PDF === 'true',
   },
+
+  enablePdfCaching,
+  pdfCachingMode: enablePdfCaching,
 
   brandPrefix: '',
 

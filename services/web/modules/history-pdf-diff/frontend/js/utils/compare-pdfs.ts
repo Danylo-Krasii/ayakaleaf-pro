@@ -4,6 +4,8 @@ import {
   PDFJS,
   loadPdfDocumentFromUrl,
 } from '@/features/pdf-preview/util/pdf-js'
+import { generatePdfCachingTransportFactory } from '@/features/pdf-preview/util/pdf-caching-transport'
+import type { PDFFile } from '@ol-types/compile'
 import {
   compareTokens,
   isNumbering,
@@ -48,6 +50,7 @@ const MAX_WORD_GAP = 8
 const FLOAT_WEIGHT = 0.1
 const CHANGED_LEVEL = 64
 const MAX_CHANGED_PIXELS = 8
+const RANGE_CHUNK_SIZE = 128 * 1024
 
 export class NoPdfError extends Error {
   constructor(public side: Side) {
@@ -55,24 +58,59 @@ export class NoPdfError extends Error {
   }
 }
 
-async function fetchPdf(
+const createTransport = generatePdfCachingTransportFactory()
+
+async function compile(
   { projectId, fromV, toV, only }: Versions,
   side: Side,
   signal: AbortSignal
-) {
+): Promise<PDFFile | null> {
   const query = new URLSearchParams({ from: `${fromV}`, to: `${toV}` })
   if (only) query.set('only', only)
   const response = await fetch(
     `/project/${projectId}/history-pdf/${side}?${query}`,
     { signal }
   )
-  if (response.status === 422) {
-    const { status } = await response.json()
+  if (!response.ok && response.status !== 422) {
+    throw new Error(`HTTP status ${response.status}`)
+  }
+  const { status, pdfFile } = await response.json()
+  if (!pdfFile) {
     if (side === 'before' && status === 'no-main-file') return null
     throw new NoPdfError(side)
   }
-  if (!response.ok) throw new Error(`HTTP status ${response.status}`)
-  return new Uint8Array(await response.arrayBuffer())
+  return pdfFile
+}
+
+async function readPdfFile(
+  pdfFile: PDFFile,
+  signal: AbortSignal
+) {
+  const port = new Worker(
+    /* webpackChunkName: "pdf-worker" */
+    new URL('pdfjs-dist/build/pdf.worker.mjs', import.meta.url)
+  )
+  signal.addEventListener('abort', () => port.terminate())
+  const worker = new PDFJS.PDFWorker({ port: port as never })
+
+  const url = new URL(pdfFile.url, window.location.origin).href
+  const abortController = new AbortController()
+  signal.addEventListener('abort', () => abortController.abort())
+  return await new Promise<PdfContent>((resolve, reject) => {
+    const range = createTransport({
+      url,
+      pdfFile,
+      abortController,
+      handleFetchError: reject,
+    })
+    loadPdfDocumentFromUrl(url, {
+      range,
+      rangeChunkSize: RANGE_CHUNK_SIZE,
+      worker,
+    })
+      .promise.then(doc => readPdf(doc, signal))
+      .then(resolve, reject)
+  })
 }
 
 export function samePicture(a: ImageData, b: ImageData) {
@@ -163,28 +201,15 @@ export async function comparePdfs(
   signal: AbortSignal,
   onCompiled: () => void
 ): Promise<PdfComparison> {
-  const files = await Promise.all([
-    fetchPdf(versions, 'before', signal),
-    fetchPdf(versions, 'after', signal),
-  ])
+  const files = [
+    await compile(versions, 'before', signal),
+    await compile(versions, 'after', signal),
+  ]
   onCompiled()
 
-  const port = new Worker(
-    /* webpackChunkName: "pdf-worker" */
-    new URL('pdfjs-dist/build/pdf.worker.mjs', import.meta.url)
+  const contents = await Promise.all(
+    files.map(file => (file ? readPdfFile(file, signal) : NO_PAPER))
   )
-  signal.addEventListener('abort', () => port.terminate())
-  const worker = new PDFJS.PDFWorker({ port: port as never })
-
-  const contents: PdfContent[] = []
-  for (const data of files) {
-    if (!data) {
-      contents.push(NO_PAPER)
-      continue
-    }
-    const doc = await loadPdfDocumentFromUrl('', { data, worker }).promise
-    contents.push(await readPdf(doc, signal))
-  }
   const [before, after] = contents
   const [beforeKeys, afterKeys] = toKeys(contents)
   const { matches, moved, removed, added } = compareTokens(

@@ -30,7 +30,6 @@ const execFileAsync = promisify(execFile)
 
 const MAX_COMMITS = 500
 const MAX_REPO_SIZE_KB = 1024 * 1024
-const IMPORT_CLONE_TIMEOUT_MS = 5 * 60 * 1000
 const CLONE_TIMEOUT_MS = 3 * 60 * 60 * 1000
 const CHANGES_PER_REQUEST = 25
 const MAX_CONCURRENCY = 5
@@ -43,7 +42,7 @@ async function git(args, options = {}) {
   return stdout
 }
 
-async function cloneRepo({ token, repoFullName, branch }, dir, timeout) {
+async function cloneRepo({ token, repoFullName, branch }, dir) {
   const { url } = Settings.githubSync
   const credentials = Buffer.from(`x-access-token:${token}`).toString('base64')
   const config = {
@@ -77,7 +76,7 @@ async function cloneRepo({ token, repoFullName, branch }, dir, timeout) {
       `${url}/${repoFullName}.git`,
       gitDir,
     ],
-    { env, timeout }
+    { env, timeout: CLONE_TIMEOUT_MS }
   )
   return gitDir
 }
@@ -303,7 +302,12 @@ async function moveVersions(projectId, start) {
   })
 }
 
-export async function replaceHistory(projectId, gitDir, head, isNew) {
+export async function replaceHistory(
+  projectId,
+  gitDir,
+  head,
+  importedVersion
+) {
   const project = await ProjectGetter.promises.getProject(projectId, {
     overleaf: 1,
     rootFolder: 1,
@@ -334,10 +338,9 @@ export async function replaceHistory(projectId, gitDir, head, isNew) {
       await fs.rm(path)
     })
     await HistoryManager.promises.flushProject(projectId)
-    const oldChanges = await getChangesSince(oldId, 0)
-    const start = isNew
-      ? { version: oldChanges.length, commits: history.changes.length }
-      : findImport(oldChanges, history)
+    const start = importedVersion
+      ? { version: importedVersion, commits: history.changes.length }
+      : findImport(await getChangesSince(oldId, 0), history)
     if (!start) {
       await HistoryManager.promises.deleteProject(newId, newId)
       return
@@ -358,7 +361,10 @@ export async function replaceHistory(projectId, gitDir, head, isNew) {
       }
       await copyBlobs(hashes)
       await sendChanges(newId, laterChanges, start.commits)
-      if (!isNew && !_.isEqual(await getFiles(oldId), await getFiles(newId))) {
+      if (
+        !importedVersion &&
+        !_.isEqual(await getFiles(oldId), await getFiles(newId))
+      ) {
         throw new Error('the new history does not end with the same files')
       }
 
@@ -389,7 +395,7 @@ export async function hasEarlierCommits(projectId) {
 export async function addEarlierCommits(
   projectId,
   { head, ...repo },
-  isNew = false
+  importedVersion
 ) {
   const size = await api.getRepoSize(repo.token, repo.repoFullName)
   if (size > MAX_REPO_SIZE_KB) {
@@ -400,12 +406,8 @@ export async function addEarlierCommits(
     Path.join(Settings.path.dumpFolder, 'github-commits-')
   )
   try {
-    const gitDir = await cloneRepo(
-      repo,
-      dir,
-      isNew ? IMPORT_CLONE_TIMEOUT_MS : CLONE_TIMEOUT_MS
-    )
-    await replaceHistory(projectId, gitDir, head, isNew)
+    const gitDir = await cloneRepo(repo, dir)
+    await replaceHistory(projectId, gitDir, head, importedVersion)
   } finally {
     await fs.rm(dir, { recursive: true, force: true })
   }

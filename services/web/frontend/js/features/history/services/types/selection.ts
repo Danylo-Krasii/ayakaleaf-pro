@@ -8,6 +8,7 @@ export interface Selection {
   ticked?: UpdateRange[]
   compared?: UpdateRange[]
   files: FileDiff[]
+  isPaperChanged?: boolean
   selectedFile?: FileDiff
   previouslySelectedPathname: Nullable<FileUnchanged['pathname']>
 }

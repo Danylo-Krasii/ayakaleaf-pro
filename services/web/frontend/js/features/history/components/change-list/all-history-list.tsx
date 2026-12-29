@@ -7,7 +7,7 @@ import { NonOwnerPaywallPrompt } from './non-owner-paywall-prompt'
 import { isVersionSelected } from '../../utils/history-details'
 import { isCompared } from '../../utils/compared'
 import { isTicked } from '../../utils/ticked'
-import { updatesInFolders } from '../../utils/paper-folder'
+import { selectUpdates } from '../../utils/paper-folder'
 import { useUserContext } from '../../../../shared/context/user-context'
 import useDropdownActiveItem from '../../hooks/use-dropdown-active-item'
 import { useHistoryContext } from '../../context/history-context'
@@ -22,7 +22,7 @@ function AllHistoryList() {
     currentUserIsOwner,
     selection,
     setSelection,
-    shownFolders,
+    isShown,
   } = useHistoryContext()
   const {
     visibleUpdateCount,
@@ -45,13 +45,13 @@ function AllHistoryList() {
   const showNonOwnerPaywall = showPaywall && !currentUserIsOwner
   const visibleUpdates = useMemo(
     () =>
-      updatesInFolders(
+      selectUpdates(
         visibleUpdateCount === null
           ? updates
           : updates.slice(0, visibleUpdateCount),
-        shownFolders
+        isShown
       ),
-    [updates, visibleUpdateCount, shownFolders]
+    [updates, visibleUpdateCount, isShown]
   )
 
   // Create an intersection observer that watches for any part of an element
@@ -145,7 +145,7 @@ function AllHistoryList() {
               currentUserId={currentUserId!}
               selectable={selectable}
               projectId={projectId}
-              shownFolders={shownFolders}
+              isShown={isShown}
               setActiveDropdownItem={setActiveDropdownItem}
               closeDropdownForItem={closeDropdownForItem}
               dropdownOpen={activeDropdownItem.isOpened && dropdownActive}
@@ -158,6 +158,9 @@ function AllHistoryList() {
           )
         })}
       </div>
+      {atEnd && visibleUpdates.length === 0 && (
+        <p className="history-no-versions">{t('no_version_changes_these_files')}</p>
+      )}
       {showOwnerPaywall ? <OwnerPaywallPrompt /> : null}
       {showNonOwnerPaywall ? <NonOwnerPaywallPrompt /> : null}
       {updatesLoadingState === 'loadingInitial' ||

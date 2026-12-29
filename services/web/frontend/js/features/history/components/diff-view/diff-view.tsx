@@ -1,7 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import Toolbar from './toolbar/toolbar'
 import Main from './main'
 import LoadingSpinner from '../../../../shared/components/loading-spinner'
+import Notification from '@/shared/components/notification'
+import OLButton from '@/shared/components/ol/ol-button'
 import { Diff, DocDiffResponse } from '../../services/types/doc'
 import { FileChanged, FileDiff } from '../../services/types/file'
 import { useHistoryContext } from '../../context/history-context'
@@ -26,7 +28,8 @@ function DiffView() {
     useHistoryContext()
   const { isLoading, data, runAsync } = useAsync<FileDocDiff[]>()
   const { t } = useTranslation()
-  const { updateRange, selectedFile, files } = selection
+  const { updateRange, selectedFile, files, isPaperChanged } = selection
+  const [forcedRange, setForcedRange] = useState<typeof updateRange>(null)
   const only = onlyTickedParam(selection)
   const { showBoundary } = useErrorBoundary()
 
@@ -126,7 +129,26 @@ function DiffView() {
       </div>
       <div className="doc-container">
         {diffMode === 'pdf' ? (
-          updateRange && (
+          !updateRange || !files.length ? (
+            <LoadingSpinner />
+          ) : !isPaperChanged && forcedRange !== updateRange ? (
+            <div className="history-content">
+              <div className="notification-list">
+                <Notification
+                  type="info"
+                  content={t('no_file_of_the_paper_changed')}
+                  action={
+                    <OLButton
+                      variant="secondary"
+                      onClick={() => setForcedRange(updateRange)}
+                    >
+                      {t('compare_anyway')}
+                    </OLButton>
+                  }
+                />
+              </div>
+            </div>
+          ) : (
             <Suspense fallback={<LoadingSpinner />}>
               <PdfDiffView
                 projectId={projectId}

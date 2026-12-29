@@ -18,6 +18,15 @@ export const listParents = (path: string) =>
     .slice(0, -1)
     .map((_, index, names) => names.slice(0, index + 1).join('/'))
 
+const PAPER_FILE =
+  /\.(tex|ltx|bib|bbl|cls|clo|sty|bst|def|tikz|pgf|csv|dat|png|jpe?g|pdf|eps|svg)$/i
+
+export function isPaperFile(pathname: string, mainPath: string) {
+  const name = pathname.split('/').at(-1)
+  const outputName = mainPath.split('/').at(-1)!.replace(/\.\w+$/, '.pdf')
+  return PAPER_FILE.test(pathname) && name !== outputName
+}
+
 export const isInFolders = (pathname: string, folders: string[]) =>
   folders.some(folder => folder === '' || pathname.startsWith(`${folder}/`))
 
@@ -29,23 +38,21 @@ export const getChangedPaths = ({ add, rename, remove }: ProjectOp) =>
     remove?.pathname,
   ].filter(path => path !== undefined)
 
-export function filesInFolders(files: FileDiff[], folders: string[]) {
-  const inside = files.filter(
-    file =>
-      isInFolders(file.pathname, folders) ||
-      isInFolders(fileFinalPathname(file), folders)
+export type IsShown = (pathname: string) => boolean
+
+export function selectFiles(files: FileDiff[], isShown: IsShown) {
+  const shown = files.filter(
+    file => isShown(file.pathname) || isShown(fileFinalPathname(file))
   )
-  return inside.length > 0 ? inside : files
+  return shown.length > 0 ? shown : files
 }
 
-export function updatesInFolders(updates: LoadedUpdate[], folders: string[]) {
+export function selectUpdates(updates: LoadedUpdate[], isShown: IsShown) {
   return updates
     .filter(
       ({ pathnames, project_ops: ops, labels }) =>
         labels.length > 0 ||
-        [...pathnames, ...ops.flatMap(getChangedPaths)].some(path =>
-          isInFolders(path, folders)
-        )
+        [...pathnames, ...ops.flatMap(getChangedPaths)].some(isShown)
     )
     .map((update, index, shown) => ({
       ...update,

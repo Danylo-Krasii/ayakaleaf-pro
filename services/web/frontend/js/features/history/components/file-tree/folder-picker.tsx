@@ -24,11 +24,11 @@ export default function FolderPicker() {
   )
 
   const handleToggle = (open: boolean) => {
-    if (open) setExpanded(listParents(chosen))
+    if (open) setExpanded(listParents(chosen ?? ''))
     setIsOpen(open)
   }
 
-  const choose = (path: string) => {
+  const choose = (path: string | null) => {
     setIsOpen(false)
     if (path !== chosen) setFolder(path)
   }
@@ -48,7 +48,7 @@ export default function FolderPicker() {
   }
 
   const renderFolders = (parent: string) =>
-    foldersIn[parent].map(path => {
+    foldersIn[parent]?.map(path => {
       const isExpanded = expanded.includes(path)
       const name = path.slice(path.lastIndexOf('/') + 1)
       return (
@@ -93,6 +93,11 @@ export default function FolderPicker() {
       )
     })
 
+  const views = [
+    { value: null, label: t('files_of_the_paper') },
+    { value: '', label: t('all_project_files') },
+  ]
+
   return (
     <div className="history-folder-picker">
       <span id="history-folder-label">{t('show_changes_in')}</span>
@@ -104,7 +109,7 @@ export default function FolderPicker() {
           aria-labelledby="history-folder-label history-folder"
         >
           <span translate={chosen ? 'no' : undefined}>
-            {chosen || t('all_project_files')}
+            {chosen || views.find(({ value }) => value === chosen)!.label}
           </span>
         </OLDropdownToggle>
         <OLDropdownMenu
@@ -112,17 +117,19 @@ export default function FolderPicker() {
           popperConfig={FIXED_POSITION}
           renderOnMount
         >
-          <li role="none">
-            <OLDropdownItem
-              as="button"
-              role="menuitemradio"
-              aria-checked={chosen === ''}
-              active={chosen === ''}
-              onClick={() => choose('')}
-            >
-              {t('all_project_files')}
-            </OLDropdownItem>
-          </li>
+          {views.map(({ value, label }) => (
+            <li role="none" key={label}>
+              <OLDropdownItem
+                as="button"
+                role="menuitemradio"
+                aria-checked={chosen === value}
+                active={chosen === value}
+                onClick={() => choose(value)}
+              >
+                {label}
+              </OLDropdownItem>
+            </li>
+          ))}
           {renderFolders('')}
         </OLDropdownMenu>
       </OLDropdown>

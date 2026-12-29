@@ -13,7 +13,11 @@ import { useProjectContext } from '../../../shared/context/project-context'
 import { DiffMode, HistoryContextValue } from './types/history-context-value'
 import { diffFiles, fetchLabels, fetchUpdates } from '../services/api'
 import { renamePathnameKey } from '../utils/file-tree'
-import { isFileRenamed } from '../utils/file-diff'
+import {
+  fileFinalPathname,
+  isFileChanged,
+  isFileRenamed,
+} from '../utils/file-diff'
 import { loadLabels } from '../utils/label'
 import { autoSelectFile } from '../utils/auto-select-file'
 import usePersistedState from '../../../shared/hooks/use-persisted-state'
@@ -29,10 +33,14 @@ import { useErrorBoundary } from 'react-error-boundary'
 import { getUpdateForVersion } from '../utils/history-details'
 import { onlyTickedParam } from '../utils/ticked'
 import {
-  filesInFolders,
   followRenames,
+  IsShown,
+  isInFolders,
+  isPaperFile,
   listFolders,
-  updatesInFolders,
+  listParents,
+  selectFiles,
+  selectUpdates,
 } from '../utils/paper-folder'
 import { useFileTreePathContext } from '@/features/file-tree/contexts/file-tree-path'
 import { useFileTreeData } from '@/shared/context/file-tree-data-context'
@@ -93,7 +101,7 @@ function useHistory() {
   const userHasFullFeature = Boolean(features.versioning || user.isAdmin)
   const currentUserIsOwner = projectOwnerId === userId
 
-  const { dirname } = useFileTreePathContext()
+  const { pathInFolder } = useFileTreePathContext()
   const { fileTreeData } = useFileTreeData()
   const folders = useMemo(
     () => (fileTreeData ? listFolders(fileTreeData) : []),
@@ -106,7 +114,9 @@ function useHistory() {
   const folder =
     chosenFolder != null && ['', ...folders].includes(chosenFolder)
       ? chosenFolder
-      : ((project?.rootDocId && dirname(project.rootDocId)) ?? '')
+      : null
+  const mainPath =
+    (project?.rootDocId && pathInFolder(project.rootDocId)) || 'main.tex'
 
   const [selection, setSelection] = useState<Selection>(selectionInitialState)
   const [diffMode, setDiffMode] = useState<DiffMode>('file')
@@ -114,8 +124,16 @@ function useHistory() {
   const [updatesInfo, setUpdatesInfo] = useState<
     HistoryContextValue['updatesInfo']
   >(updatesInfoInitialState)
-  const folderNames = followRenames(folder, updatesInfo.updates).join('\n')
-  const shownFolders = useMemo(() => folderNames.split('\n'), [folderNames])
+  const folderNames = followRenames(
+    folder ?? listParents(mainPath).at(-1) ?? '',
+    updatesInfo.updates
+  ).join('\n')
+  const isShown = useMemo((): IsShown => {
+    const names = folderNames.split('\n')
+    return pathname =>
+      isInFolders(pathname, names) &&
+      (folder !== null || isPaperFile(pathname, mainPath))
+  }, [folderNames, folder, mainPath])
   const [labels, setLabels] = useState<HistoryContextValue['labels']>(null)
   const [labelsOnly, setLabelsOnly] = usePersistedState(
     `history.userPrefs.showOnlyLabels.${projectId}`,
@@ -247,26 +265,30 @@ function useHistory() {
     }
   }, [view, fetchNextBatchOfUpdates])
 
+  const reloadHistory = useCallback(() => {
+    initialFetch.current = false
+    setSelection(prevSelection => ({
+      ...selectionInitialState,
+      // retain the previously selected pathname
+      previouslySelectedPathname: prevSelection.previouslySelectedPathname,
+    }))
+    setUpdatesInfo({ ...updatesInfoInitialState })
+    setLabels(null)
+  }, [])
+
   useEffect(() => {
     // Reset some parts of the state
     if (view !== 'history') {
-      initialFetch.current = false
-      setSelection(prevSelection => ({
-        ...selectionInitialState,
-        // retain the previously selected pathname
-        previouslySelectedPathname: prevSelection.previouslySelectedPathname,
-      }))
-      setUpdatesInfo(updatesInfoInitialState)
-      setLabels(null)
+      reloadHistory()
     }
-  }, [view])
+  }, [view, reloadHistory])
 
   const resetSelection = useCallback(() => {
     setSelection(selectionInitialState)
   }, [])
 
   const setFolder = useCallback(
-    (folder: string) => {
+    (folder: string | null) => {
       setChosenFolder(folder)
       resetSelection()
     },
@@ -295,7 +317,14 @@ function useHistory() {
 
     diffFiles(projectId, fromV, toV, only, abortController.signal)
       .then(({ diff }) => {
-        const files = filesInFolders(diff, shownFolders)
+        const files = selectFiles(diff, isShown)
+        const isPaperChanged = diff.some(
+          file =>
+            isFileChanged(file) &&
+            [file.pathname, fileFinalPathname(file)].some(pathname =>
+              isPaperFile(pathname, mainPath)
+            )
+        )
         setSelection(previousSelection => {
           const selectedFile = autoSelectFile(
             files,
@@ -314,6 +343,7 @@ function useHistory() {
           return {
             ...previousSelection,
             files: newFiles,
+            isPaperChanged,
             selectedFile,
             previouslySelectedPathname: selectedFile.pathname,
           }
@@ -330,13 +360,22 @@ function useHistory() {
         abortController.abort()
       }
     }
-  }, [projectId, fromV, toV, only, shownFolders, updateForToV, showBoundary])
+  }, [
+    projectId,
+    fromV,
+    toV,
+    only,
+    isShown,
+    mainPath,
+    updateForToV,
+    showBoundary,
+  ])
 
   useEffect(() => {
     // Set update range if there isn't one and updates have loaded
     if (updates.length && !updateRange) {
       const first =
-        updatesInFolders(updates, shownFolders)[0] ??
+        selectUpdates(updates, isShown)[0] ??
         (atEnd || labelsOnly ? updates[0] : undefined)
       if (!first) return
       setSelection(prevSelection => ({
@@ -351,7 +390,7 @@ function useHistory() {
         files: [],
       }))
     }
-  }, [updateRange, updates, atEnd, labelsOnly, shownFolders])
+  }, [updateRange, updates, atEnd, labelsOnly, isShown])
 
   const value = useMemo<HistoryContextValue>(
     () => ({
@@ -370,11 +409,12 @@ function useHistory() {
       folders,
       folder,
       setFolder,
-      shownFolders,
+      isShown,
       diffMode,
       setDiffMode,
       fetchNextBatchOfUpdates,
       resetSelection,
+      reloadHistory,
     }),
     [
       loadingFileDiffs,
@@ -392,11 +432,12 @@ function useHistory() {
       folders,
       folder,
       setFolder,
-      shownFolders,
+      isShown,
       diffMode,
       setDiffMode,
       fetchNextBatchOfUpdates,
       resetSelection,
+      reloadHistory,
     ]
   )
 

@@ -1,10 +1,12 @@
 import { expect } from 'chai'
 import {
-  filesInFolders,
   followRenames,
+  isInFolders,
+  isPaperFile,
   listFolders,
   listParents,
-  updatesInFolders,
+  selectFiles,
+  selectUpdates,
 } from '../../../../../frontend/js/features/history/utils/paper-folder'
 import { FileDiff } from '../../../../../frontend/js/features/history/services/types/file'
 import {
@@ -79,7 +81,9 @@ describe('folder of the history', function () {
       },
     ]
     const names = (...folders: string[]) =>
-      filesInFolders(files, folders).map(({ pathname }) => pathname)
+      selectFiles(files, path => isInFolders(path, folders)).map(
+        ({ pathname }) => pathname
+      )
 
     it('keeps the files of the folder and the files that moved into it', function () {
       expect(names('paper/latex')).to.deep.equal([
@@ -95,6 +99,26 @@ describe('folder of the history', function () {
     it('keeps all files of a version that had no such folder', function () {
       expect(names('thesis')).to.have.length(4)
     })
+  })
+
+  it('knows the files that a paper is made of', function () {
+    const isPaper = (path: string) => isPaperFile(path, 'paper/main.tex')
+    expect(
+      [
+        'paper/main.tex',
+        'paper/references.bib',
+        'paper/figures/Cube.PNG',
+        'paper/figures/main-view.pdf',
+      ].filter(isPaper)
+    ).to.have.length(4)
+    expect(
+      [
+        'paper/structure-variants.md',
+        'paper/main.pdf',
+        'paper/build.sh',
+        'paper/Makefile',
+      ].filter(isPaper)
+    ).to.deep.equal([])
   })
 
   it('follows the folder through its old names', function () {
@@ -121,7 +145,7 @@ describe('folder of the history', function () {
       update(2, ['src/main.py'], [], ['a label']),
       update(1, ['src/main.py']),
     ]
-    const shown = updatesInFolders(updates, ['paper'])
+    const shown = selectUpdates(updates, path => isInFolders(path, ['paper']))
     expect(shown.map(({ fromV, meta }) => [fromV, meta.first_in_day])).to.deep.equal(
       [
         [3, true],
@@ -129,6 +153,6 @@ describe('folder of the history', function () {
         [2, true],
       ]
     )
-    expect(updatesInFolders(updates, [''])).to.have.length(5)
+    expect(selectUpdates(updates, () => true)).to.have.length(5)
   })
 })

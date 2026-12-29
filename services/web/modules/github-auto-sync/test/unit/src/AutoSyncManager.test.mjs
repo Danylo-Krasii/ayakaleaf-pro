@@ -16,6 +16,7 @@ describe('AutoSyncManager', function () {
       hasEarlierCommits: true,
     }
     ctx.completeHistory = vi.fn()
+    ctx.isLoadingHistory = false
     ctx.overview = { commits: [], diverged: false, isProjectUpdated: false }
     ctx.getMergeOverview = vi.fn(async () => ctx.overview)
     ctx.updateOne = vi.fn()
@@ -44,6 +45,7 @@ describe('AutoSyncManager', function () {
       default: {
         getMergeOverview: ctx.getMergeOverview,
         completeHistory: ctx.completeHistory,
+        isLoadingHistory: () => ctx.isLoadingHistory,
       },
     }))
     vi.doMock(`${github}/src/HistoryManager.mjs`, () => ({
@@ -98,7 +100,11 @@ describe('AutoSyncManager', function () {
   it('shows a failed status check and does not repeat it at once', async function (ctx) {
     ctx.getMergeOverview.mockRejectedValue(new Error('Invalid token'))
     for (let poll = 0; poll < 3; poll++) {
-      expect(await ctx.manager.getStatus(projectId)).to.deep.equal({ linked: true, failed: true })
+      expect(await ctx.manager.getStatus(projectId)).to.deep.equal({
+        linked: true,
+        failed: true,
+        isLoadingHistory: false,
+      })
     }
     expect(ctx.getMergeOverview).toHaveBeenCalledOnce()
   })
@@ -134,11 +140,25 @@ describe('AutoSyncManager', function () {
     vi.useFakeTimers()
     ctx.state.hasEarlierCommits = false
     ctx.overview.commits = [{}]
-    ctx.completeHistory.mockReturnValue(new Promise(() => {}))
+    ctx.completeHistory.mockImplementation(async () => {
+      ctx.isLoadingHistory = true
+    })
     ctx.manager.start()
     await vi.advanceTimersByTimeAsync(48 * 60 * 60_000)
     expect(ctx.completeHistory).toHaveBeenCalledOnce()
     expect(ctx.doGitMerge).toHaveBeenCalledOnce()
+  })
+
+  it('leaves a history alone that an import still loads', async function (ctx) {
+    vi.useFakeTimers()
+    ctx.state.hasEarlierCommits = false
+    ctx.isLoadingHistory = true
+    ctx.manager.start()
+    await vi.advanceTimersByTimeAsync(20 * 60_000)
+    expect(ctx.completeHistory).not.toHaveBeenCalled()
+    expect(await ctx.manager.getStatus(projectId)).to.include({
+      isLoadingHistory: true,
+    })
   })
 
   it('tries the earlier commits again one day after an error', async function (ctx) {
@@ -156,7 +176,7 @@ describe('AutoSyncManager', function () {
 
   it('stops when an administrator turns GitHub off for the owner', async function (ctx) {
     ctx.hasGitHub = false
-    expect(await ctx.manager.syncNow(projectId)).to.deep.equal({ linked: false })
+    expect(await ctx.manager.syncNow(projectId)).to.include({ linked: false })
     expect(ctx.doGitMerge).not.toHaveBeenCalled()
   })
 })

@@ -24,6 +24,9 @@ import {
   PermissionDeniedError,
 } from './GitSyncErrors.mjs'
 
+const limitHistoryLoads = pLimit(2)
+const loadingHistories = new Set()
+
 async function getGitConnState(userId) {
   try {
     const token = await TokenManager.getUserToken(userId)
@@ -173,24 +176,6 @@ async function importRepo(userId, projectName, repoFullName, defaultBranchName) 
   }
 
   try {
-    await addEarlierCommits(
-      project_id.toString(),
-      {
-        token,
-        repoFullName,
-        branch: defaultBranchName,
-        head: defaultBranchHead,
-      },
-      true
-    )
-  } catch (err) {
-    logger.error(
-      { err, projectId: project_id.toString(), repoFullName },
-      'Failed to add the earlier commits to the history'
-    )
-  }
-
-  try {
     const projectVersion = await HistoryManager.latestVersion(project_id.toString())
     await SyncStateManager.createProjectState(project_id, {
       linkedBy: userId,
@@ -200,6 +185,17 @@ async function importRepo(userId, projectName, repoFullName, defaultBranchName) 
       defaultBranchName,
       lastSyncVersion: projectVersion
     })
+    completeHistory(
+      userId,
+      project_id.toString(),
+      { repoFullName, defaultBranchName },
+      { version: projectVersion, head: defaultBranchHead }
+    ).catch(err =>
+      logger.warn(
+        { err, projectId: project_id.toString(), repoFullName },
+        'Failed to add the earlier commits'
+      )
+    )
   } catch (err) {
 // don't throw up
     logger.error(
@@ -211,17 +207,36 @@ async function importRepo(userId, projectName, repoFullName, defaultBranchName) 
   return project_id
 }
 
-async function completeHistory(userId, projectId, { repoFullName, defaultBranchName }) {
-  if (!(await hasEarlierCommits(projectId))) {
-    const token = await TokenManager.getUserToken(userId)
-    await addEarlierCommits(projectId, {
-      token,
-      repoFullName,
-      branch: defaultBranchName,
-      head: await api.getBranchHead(token, repoFullName, defaultBranchName),
+const isLoadingHistory = projectId => loadingHistories.has(projectId)
+
+async function completeHistory(
+  userId,
+  projectId,
+  { repoFullName, defaultBranchName },
+  imported
+) {
+  if (isLoadingHistory(projectId)) return
+  loadingHistories.add(projectId)
+  try {
+    await limitHistoryLoads(async () => {
+      if (!(await hasEarlierCommits(projectId))) {
+        const token = await TokenManager.getUserToken(userId)
+        const head =
+          imported?.head ??
+          (await api.getBranchHead(token, repoFullName, defaultBranchName))
+        await addEarlierCommits(
+          projectId,
+          { token, repoFullName, branch: defaultBranchName, head },
+          imported?.version
+        )
+      }
+      await SyncStateManager.updateProjectState(projectId, {
+        hasEarlierCommits: true,
+      })
     })
+  } finally {
+    loadingHistories.delete(projectId)
   }
-  await SyncStateManager.updateProjectState(projectId, { hasEarlierCommits: true })
 }
 
 async function exportProject(userId, projectId, repoOptions) {
@@ -282,6 +297,7 @@ export default {
   unlinkRepo,
   importRepo,
   completeHistory,
+  isLoadingHistory,
   getGitConnState,
   listUserRepos,
   getUserAndOrgs,

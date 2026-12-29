@@ -2,6 +2,7 @@ import { Nullable } from '../../../../../../types/utils'
 import { LoadedUpdate } from '../../services/types/update'
 import { LoadedLabel } from '../../services/types/label'
 import { Selection } from '../../services/types/selection'
+import { IsShown } from '../../utils/paper-folder'
 
 export type DiffMode = 'file' | 'project' | 'pdf'
 
@@ -32,11 +33,12 @@ export type HistoryContextValue = {
     React.SetStateAction<HistoryContextValue['selection']>
   >
   folders: string[]
-  folder: string
-  setFolder: (folder: string) => void
-  shownFolders: string[]
+  folder: string | null
+  setFolder: (folder: string | null) => void
+  isShown: IsShown
   diffMode: DiffMode
   setDiffMode: React.Dispatch<React.SetStateAction<DiffMode>>
   fetchNextBatchOfUpdates: () => (() => void) | void
   resetSelection: () => void
+  reloadHistory: () => void
 }

@@ -50,7 +50,16 @@ describe('HistoryPdfManager', function () {
         outputFiles: [{ path: 'output.pdf' }],
       },
     ]
-    ctx.sendExternalRequest = vi.fn(async () => ctx.results.shift())
+    ctx.sendExternalRequest = vi.fn(async id => {
+      const { outputFiles, ...result } = ctx.results.shift()
+      return {
+        ...result,
+        outputFiles: outputFiles?.map(file => ({
+          ...file,
+          url: `/project/${id}/build/build/output/${file.path}`,
+        })),
+      }
+    })
     ctx.stopCompile = vi.fn(async () => {})
     vi.doMock('node:timers/promises', () => ({ setTimeout: async () => {} }))
     vi.doMock('@overleaf/fetch-utils', () => ({ fetchJson: ctx.fetchJson }))
@@ -66,7 +75,6 @@ describe('HistoryPdfManager', function () {
         promises: {
           sendExternalRequest: ctx.sendExternalRequest,
           stopCompile: ctx.stopCompile,
-          getOutputFileStream: async () => 'stream',
         },
       },
     }))
@@ -110,17 +118,20 @@ describe('HistoryPdfManager', function () {
       )
   })
 
-  it('compiles the old and the new version in folders of their own', async function (ctx) {
+  it('compiles both versions in one folder apart from the editor', async function (ctx) {
     ctx.results.push(ctx.results[0])
     const query = { from: 1, to: 9 }
-    const { stream } = await ctx.manager.compileVersion(
+    const { pdfFile } = await ctx.manager.compileVersion(
       projectId,
       userId,
       'before',
       query,
       ctx.signal
     )
-    expect(stream).toBe('stream')
+    expect(pdfFile.url).toMatch(
+      new RegExp(`^/project/${projectId}/user/[0-9a-f]{24}/build/build/output/output.pdf$`)
+    )
+    expect(pdfFile.url).not.toContain(userId)
     expect(ctx.sentFiles()).toEqual({
       'main.tex': paper('old'),
       'gone.tex': 'gone',
@@ -137,9 +148,8 @@ describe('HistoryPdfManager', function () {
       ctx.sendExternalRequest.mock.calls
     expect(compile.rootResourcePath).toBe('main.tex')
     expect(compile.options.compiler).toBe('xelatex')
-    expect(beforeId).not.toBe(afterId)
-    expect(beforeId).toMatch(/^[0-9a-f-]+$/)
-    expect(afterId).toMatch(/^[0-9a-f-]+$/)
+    expect(beforeId).toBe(afterId)
+    expect(beforeId).toMatch(new RegExp(`^${projectId}-[0-9a-f]{24}$`))
   })
 
   it('takes only the ticked changes back', async function (ctx) {
@@ -176,7 +186,7 @@ describe('HistoryPdfManager', function () {
       abortController.abort()
       return { status: 'terminated', outputFiles: [] }
     })
-    const { status, stream } = await ctx.manager.compileVersion(
+    const { status, pdfFile } = await ctx.manager.compileVersion(
       projectId,
       userId,
       'after',
@@ -185,7 +195,7 @@ describe('HistoryPdfManager', function () {
     )
     expect(ctx.stopCompile).toHaveBeenCalledOnce()
     expect(status).toBe('terminated')
-    expect(stream).toBeUndefined()
+    expect(pdfFile).toBeUndefined()
   })
 
   it('reports a version without a main file', async function (ctx) {

@@ -24,7 +24,6 @@ const quietMs = 60_000 * Number(process.env.GITHUB_AUTO_SYNC_QUIET_MINUTES || 10
 const statusCache = new Map()
 const failedAt = new Map()
 const historyTriedAt = new Map()
-let isCompletingHistory = false
 
 // The sync runs with the GitHub account of the project owner, whoever asks. A
 // new owner did not agree to that, so it stops when the project changes hands
@@ -84,6 +83,13 @@ function toStatus(seen) {
 }
 
 async function getStatus(projectId) {
+  return {
+    ...(await getSyncStatus(projectId)),
+    isLoadingHistory: GitHubSyncHandler.isLoadingHistory(projectId),
+  }
+}
+
+async function getSyncStatus(projectId) {
   const entry = statusCache.get(projectId)
   if (entry && entry.until >= Date.now()) return await entry.status
   return await cacheStatus(
@@ -138,14 +144,11 @@ async function sync(projectId, { state, owner, edits }, isAutomatic = false) {
 }
 
 async function completeHistory(projectId, { state, owner }) {
-  isCompletingHistory = true
   historyTriedAt.set(projectId, Date.now())
   try {
     await GitHubSyncHandler.completeHistory(owner, projectId, state)
   } catch (err) {
     logger.warn({ err, projectId }, 'Failed to add the earlier commits')
-  } finally {
-    isCompletingHistory = false
   }
 }
 
@@ -159,7 +162,7 @@ async function syncDueProjects() {
       if (
         seen &&
         !seen.state.hasEarlierCommits &&
-        !isCompletingHistory &&
+        !GitHubSyncHandler.isLoadingHistory(projectId) &&
         !(historyTriedAt.get(projectId) > Date.now() - HISTORY_RETRY_MS) &&
         isQuiet(seen, quietMs)
       ) {

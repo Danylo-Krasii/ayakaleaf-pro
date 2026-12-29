@@ -9,7 +9,7 @@ import HistoryFileTreeFolderList from './file-tree/history-file-tree-folder-list
 import FolderPicker from './file-tree/folder-picker'
 
 export default function HistoryFileTree() {
-  const { selection, folders } = useHistoryContext()
+  const { selection } = useHistoryContext()
 
   const fileTree = useMemo(
     () => reduce(selection.files, reducePathsToTree, []),
@@ -28,7 +28,7 @@ export default function HistoryFileTree() {
 
   return (
     <>
-      {folders.length > 0 && <FolderPicker />}
+      <FolderPicker />
       <HistoryFileTreeFolderList
         folders={mappedFileTree.folders}
         docs={mappedFileTree.docs ?? []}

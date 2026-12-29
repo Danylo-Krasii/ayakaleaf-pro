@@ -132,6 +132,14 @@ history-root {
     }
   }
 
+  .history-loading-notice,
+  .history-no-versions {
+    padding: var(--spacing-02) var(--history-change-list-padding)
+      var(--spacing-04);
+    font-size: var(--font-size-02);
+    color: var(--content-secondary-themed);
+  }
+
   .history-toggle-switch-container,
   .history-version-day,
   .history-version-details {

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { setTimeout } from 'node:timers/promises'
 import { Snapshot } from 'overleaf-editor-core'
 import { fetchJson } from '@overleaf/fetch-utils'
@@ -129,6 +130,7 @@ async function compileVersion(projectId, userId, side, query, signal) {
           : Settings.defaultLatexCompiler,
         imageName: project.imageName,
         timeout,
+        enablePdfCaching: Settings.enablePdfCaching,
         compileGroup,
         metricsMethod: compileGroup,
       },
@@ -137,7 +139,11 @@ async function compileVersion(projectId, userId, side, query, signal) {
     },
   }
 
-  const compileId = `${projectId}-${userId}-${side[0]}`
+  const folderId = createHash('sha1')
+    .update(`history-pdf ${userId}`)
+    .digest('hex')
+    .slice(0, 24)
+  const compileId = `${projectId}-${folderId}`
   const stop = () => {
     ClsiManager.promises
       .stopCompile(compileId, null, options)
@@ -161,19 +167,16 @@ async function compileVersion(projectId, userId, side, query, signal) {
     await setTimeout(BUSY_RETRY_MS)
   }
 
-  const hasPdf = result.outputFiles?.some(file => file.path === 'output.pdf')
-  if (!hasPdf) {
+  const pdfFile = result.outputFiles?.find(file => file.path === 'output.pdf')
+  if (!pdfFile) {
     return { status: result.status }
   }
   return {
     status: result.status,
-    stream: await ClsiManager.promises.getOutputFileStream(
-      compileId,
-      null,
-      result.clsiServerId,
-      result.buildId,
-      'output.pdf'
-    ),
+    pdfFile: {
+      ...pdfFile,
+      url: pdfFile.url.replace(compileId, `${projectId}/user/${folderId}`),
+    },
   }
 }
 
