@@ -810,7 +810,7 @@ module.exports = {
 
     right_footer: [
       {
-        text: '<a href="https://github.com/Danylo-Krasii/ayakaleaf-pro">Source code</a>',
+        text: '<a href="https://github.com/MME-NTU-KhPI/ayakaleaf-pro">Source code</a>',
       },
     ],
 

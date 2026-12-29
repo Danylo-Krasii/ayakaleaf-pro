@@ -124,16 +124,22 @@ function useHistory() {
   const [updatesInfo, setUpdatesInfo] = useState<
     HistoryContextValue['updatesInfo']
   >(updatesInfoInitialState)
-  const folderNames = followRenames(
-    folder ?? listParents(mainPath).at(-1) ?? '',
+  const paperFolderNames = followRenames(
+    listParents(mainPath).at(-1) ?? '',
     updatesInfo.updates
   ).join('\n')
-  const isShown = useMemo((): IsShown => {
-    const names = folderNames.split('\n')
+  const isInPaper = useMemo((): IsShown => {
+    const names = paperFolderNames.split('\n')
     return pathname =>
-      isInFolders(pathname, names) &&
-      (folder !== null || isPaperFile(pathname, mainPath))
-  }, [folderNames, folder, mainPath])
+      isInFolders(pathname, names) && isPaperFile(pathname, mainPath)
+  }, [paperFolderNames, mainPath])
+  const folderNames =
+    folder === null ? '' : followRenames(folder, updatesInfo.updates).join('\n')
+  const isShown = useMemo((): IsShown => {
+    if (folder === null) return isInPaper
+    const names = folderNames.split('\n')
+    return pathname => isInFolders(pathname, names)
+  }, [folderNames, folder, isInPaper])
   const [labels, setLabels] = useState<HistoryContextValue['labels']>(null)
   const [labelsOnly, setLabelsOnly] = usePersistedState(
     `history.userPrefs.showOnlyLabels.${projectId}`,
@@ -321,9 +327,7 @@ function useHistory() {
         const isPaperChanged = diff.some(
           file =>
             isFileChanged(file) &&
-            [file.pathname, fileFinalPathname(file)].some(pathname =>
-              isPaperFile(pathname, mainPath)
-            )
+            [file.pathname, fileFinalPathname(file)].some(isInPaper)
         )
         setSelection(previousSelection => {
           const selectedFile = autoSelectFile(
@@ -366,7 +370,7 @@ function useHistory() {
     toV,
     only,
     isShown,
-    mainPath,
+    isInPaper,
     updateForToV,
     showBoundary,
   ])

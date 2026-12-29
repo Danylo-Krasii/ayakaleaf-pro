@@ -31,13 +31,13 @@ GitHub builds the image for a public repository free of charge.
 1. Open the tab "Actions" of the repository and allow the workflows, if GitHub asks for it.
 2. Make a branch from `server-pro` with the name `release-v<version>`, for example `release-v6.3.4-khpi.1`. The first three numbers are the official version in the fork.
 3. In "Actions", choose "Build Release Image" and press "Run workflow". It builds the newest `release-v*` branch.
-4. The image appears in "Packages" as `ghcr.io/<owner>/overleaf-pro:<version>`. The owner is written in small letters, for example `ghcr.io/danylo-krasii/overleaf-pro:6.3.4-khpi.1`.
+4. The image appears in "Packages" as `ghcr.io/<owner>/overleaf-pro:<version>`. The owner is written in small letters, for example `ghcr.io/mme-ntu-khpi/overleaf-pro:6.3.4-khpi.1`.
 5. In the settings of the package, set its visibility to public. Otherwise each server needs a login to download it.
 
 ### Build it on this computer
 
 ```sh
-git clone https://github.com/Danylo-Krasii/ayakaleaf-pro.git
+git clone https://github.com/MME-NTU-KhPI/ayakaleaf-pro.git
 cd ayakaleaf-pro/server-ce
 make build-base build-community
 ```
@@ -61,7 +61,7 @@ Make the file `config/docker-compose.override.yml` with the image from step 2:
 ```yaml
 services:
   sharelatex:
-    image: ghcr.io/danylo-krasii/overleaf-pro:6.3.4-khpi.1
+    image: ghcr.io/mme-ntu-khpi/overleaf-pro:6.3.4-khpi.1
 ```
 
 Change these lines in `config/overleaf.rc`:

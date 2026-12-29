@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { maxBy } from 'lodash'
 import Toolbar from './toolbar/toolbar'
 import Main from './main'
 import LoadingSpinner from '../../../../shared/components/loading-spinner'
@@ -9,6 +10,7 @@ import { useHistoryContext } from '../../context/history-context'
 import { diffDoc } from '../../services/api'
 import { highlightsFromDiffResponse } from '../../utils/highlights-from-diff-response'
 import { isFileChanged } from '../../utils/file-diff'
+import { selectVersion } from '../../utils/compared'
 import { joinDiffs } from '../../utils/join-diffs'
 import { onlyTickedParam } from '../../utils/ticked'
 import { useErrorBoundary } from 'react-error-boundary'
@@ -16,7 +18,10 @@ import useAsync from '../../../../shared/hooks/use-async'
 import { useTranslation } from 'react-i18next'
 import { useProjectContext } from '@/shared/context/project-context'
 import { formatTime } from '../../../utils/format-date'
-import { getUpdateForVersion } from '../../utils/history-details'
+import {
+  getUpdateForVersion,
+  updateRangeForUpdate,
+} from '../../utils/history-details'
 import { PdfCache } from '@modules/history-pdf-diff/frontend/js/utils/pdf-cache'
 
 const PdfDiffView = lazy(
@@ -27,8 +32,14 @@ const PdfDiffView = lazy(
 type FileDocDiff = { file: FileDiff; diff: DocDiffResponse['diff'] }
 
 function DiffView() {
-  const { selection, projectId, loadingFileDiffs, updatesInfo, diffMode } =
-    useHistoryContext()
+  const {
+    selection,
+    setSelection,
+    projectId,
+    loadingFileDiffs,
+    updatesInfo,
+    diffMode,
+  } = useHistoryContext()
   const { isLoading, data, runAsync } = useAsync<FileDocDiff[]>()
   const { t } = useTranslation()
   const { updateRange, selectedFile, files, isPaperChanged } = selection
@@ -144,6 +155,12 @@ function DiffView() {
     const { fromV, toV } = updateRange
     const versions = { projectId, fromV, toV, only }
     const pdfs = [fromV, toV, only].join()
+    const newest = updateRangeForUpdate(updatesInfo.updates[0])
+    const compareWithNewest = () => {
+      const viewed = maxBy(selection.ticked, 'toV') ?? updateRange
+      setSelection(selection => selectVersion(selection, viewed, newest))
+      setStartedPdfs([toV, newest.toV, undefined].join())
+    }
     const titles = {
       before: {
         name: t('old_version'),
@@ -173,7 +190,15 @@ function DiffView() {
         ) : (
           <div className="history-pdf-start">
             {!isPaperChanged && <p>{t('no_file_of_the_paper_changed')}</p>}
-            <OLButton onClick={() => setStartedPdfs(pdfs)}>
+            {!isPaperChanged && toV < newest.toV && (
+              <OLButton onClick={compareWithNewest}>
+                {t('compare_with_the_newest_paper')}
+              </OLButton>
+            )}{' '}
+            <OLButton
+              variant={isPaperChanged ? 'primary' : 'secondary'}
+              onClick={() => setStartedPdfs(pdfs)}
+            >
               {isPaperChanged ? t('compare_pdfs') : t('compare_anyway')}
             </OLButton>
           </div>
